@@ -367,6 +367,26 @@ p { margin: 0; }
   background: var(--accent-1); border: 0; display: flex; align-items: center; justify-content: center;
 }
 .promo-banner .close svg { width: 14px; height: 14px; }
+.promo-banner .close { cursor: pointer; transition: background-color .15s ease, transform .15s ease; }
+.promo-banner .close:hover { background: var(--accent-2); transform: scale(1.08); }
+.promo-banner .close:active { transform: scale(.94); }
+
+/* Smooth collapse when dismissed; content below slides up as the height animates to 0 */
+.promo-banner.is-dismissing {
+  overflow: hidden; pointer-events: none;
+  max-height: 0 !important;
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-width: 0 !important;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: max-height .4s cubic-bezier(.2, 0, 0, 1),
+              margin-top .4s cubic-bezier(.2, 0, 0, 1),
+              padding .4s cubic-bezier(.2, 0, 0, 1),
+              opacity .26s ease,
+              transform .4s cubic-bezier(.2, 0, 0, 1);
+}
 
 .doc-table { background: var(--white); border: 1px solid var(--accent-1); border-radius: 8px; overflow: hidden; }
 .doc-row { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--accent-1); }

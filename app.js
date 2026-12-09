@@ -618,6 +618,31 @@ function wireScreen() {
     bar.addEventListener("click", (e) => { if (e.target.closest(".fab-btn")) runFab(bar); }));
   document.querySelectorAll("[data-reset]").forEach((el) =>
     el.addEventListener("click", reset));
+  /* Dismiss the attorney upsell banner (not persisted; reappears on re-render) */
+  document.querySelectorAll(".promo-banner .close").forEach((btn) =>
+    btn.addEventListener("click", () => dismissPromo(btn.closest(".promo-banner"))));
+}
+
+/* Collapse the promo banner smoothly, then remove it so content below slides up */
+function dismissPromo(card) {
+  if (!card || card.dataset.dismissing) return;
+  card.dataset.dismissing = "1";
+
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const remove = () => { if (card.parentNode) card.remove(); };
+  if (reduce) { remove(); return; }
+
+  /* Lock the current height so max-height can animate down to 0 */
+  card.style.maxHeight = card.scrollHeight + "px";
+  void card.offsetHeight; /* commit the start height before collapsing */
+  card.classList.add("is-dismissing");
+
+  let done = false;
+  const finish = () => { if (done) return; done = true; remove(); };
+  card.addEventListener("transitionend", (e) => {
+    if (e.target === card && e.propertyName === "max-height") finish();
+  });
+  setTimeout(finish, 600);
 }
 
 function reset() { go("dashboard"); }
