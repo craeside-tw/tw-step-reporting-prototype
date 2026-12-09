@@ -434,7 +434,10 @@ function fabBtn(stepKey, phase) {
   const c = CTA[stepKey];
   if (phase === "loading") return `<span class="fab-txt">${c.mark}</span><span class="fab-spin">${SPINNER}</span>`;
   if (phase === "confirm") return `<span class="fab-txt">${c.confirm}</span><span class="fab-ico fab-pop">${icon("check")}</span>`;
-  if (phase === "completed") return `<span class="fab-txt">Continue</span><span class="fab-ico">${icon("arrowRight")}</span>`;
+  if (phase === "completed") {
+    const label = stepKey === "fund" ? "Return home" : "Continue";
+    return `<span class="fab-txt">${label}</span><span class="fab-ico">${icon("arrowRight")}</span>`;
+  }
   return `<span class="fab-txt">${c.mark}</span>`;
 }
 
