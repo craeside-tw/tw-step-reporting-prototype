@@ -411,8 +411,12 @@ function markBtn(stepKey, label) {
   return `<button class="btn btn-primary" data-advance="${stepKey}">${label}${icon("check")}</button>`;
 }
 
+/* When each step's bar fades up and in: review after 2s, sign and fund after 4s */
+const FAB_ENTER_DELAY = { review: "2s", sign: "4s", fund: "4s" };
+
 function ctaFloating(stepKey) {
-  return `<div class="cta-floating" data-fabbar="${stepKey}" data-phase="idle">${fabInner(stepKey, "idle")}</div>`;
+  const delay = FAB_ENTER_DELAY[stepKey] || "2s";
+  return `<div class="cta-floating" data-fabbar="${stepKey}" data-phase="idle" style="--fab-delay:${delay}">${fabInner(stepKey, "idle")}</div>`;
 }
 
 /* Left label + button for each phase.
@@ -434,25 +438,68 @@ function fabBtn(stepKey, phase) {
   return `<span class="fab-txt">${c.mark}</span>`;
 }
 
-/* Swap the whole bar between phases: crossfade the content and ease the width change */
+/* Swap the whole bar between phases.
+   The bar and its button resize together (Material 3 emphasized easing) in sync
+   with a quick crossfade, so the width change reads as one clean motion. */
 function setFabBarPhase(bar, phase) {
   const stepKey = bar.getAttribute("data-fabbar");
   bar.dataset.phase = phase;
-  /* On mobile the bar is full-width and fixed, so only ease the width on desktop. */
-  const animateWidth = state.view === "desktop";
-  const startW = bar.offsetWidth;
-  bar.classList.add("is-swapping");
-  setTimeout(() => {
-    if (animateWidth) bar.style.width = startW + "px";
+
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /* On mobile the bar is full-width, so skip the width animation there. */
+  const animate = state.view === "desktop" && !reduce;
+  if (!animate) {
     bar.innerHTML = fabInner(stepKey, phase);
-    if (animateWidth) {
-      const endW = bar.scrollWidth;
-      void bar.offsetWidth; /* reflow so the width transition runs from startW */
-      bar.style.width = endW + "px";
-    }
+    return;
+  }
+
+  const oldBtn = bar.querySelector(".fab-btn");
+  const startW = bar.offsetWidth;
+  const startBtnW = oldBtn ? oldBtn.offsetWidth : 0;
+
+  /* 1) fade the current content out */
+  bar.classList.add("is-swapping");
+
+  setTimeout(() => {
+    /* 2) swap in the new content while it is still invisible */
+    bar.innerHTML = fabInner(stepKey, phase);
+    const newBtn = bar.querySelector(".fab-btn");
+
+    /* 3) measure the natural target sizes with transitions suppressed */
+    bar.style.transition = "none";
+    if (newBtn) newBtn.style.transition = "none";
+    bar.style.width = "";
+    if (newBtn) newBtn.style.width = "";
+    const endW = bar.offsetWidth;
+    const endBtnW = newBtn ? newBtn.offsetWidth : 0;
+
+    /* 4) pin back to the start sizes, commit the reflow, then release transitions */
+    bar.style.width = startW + "px";
+    if (newBtn) newBtn.style.width = startBtnW + "px";
+    void bar.offsetWidth;
+    bar.style.transition = "";
+    if (newBtn) newBtn.style.transition = "";
+
+    /* 5) animate bar + button to their targets and fade the new content in together */
+    bar.style.width = endW + "px";
+    if (newBtn) newBtn.style.width = endBtnW + "px";
     bar.classList.remove("is-swapping");
-    if (animateWidth) setTimeout(() => { bar.style.width = ""; }, 480);
-  }, 170);
+
+    /* 6) hand width back to auto once the resize settles */
+    let done = false;
+    const clear = () => {
+      if (done) return;
+      done = true;
+      bar.style.width = "";
+      if (newBtn) newBtn.style.width = "";
+      bar.removeEventListener("transitionend", onEnd);
+    };
+    const onEnd = (e) => {
+      if (e.target === bar && e.propertyName === "width") clear();
+    };
+    bar.addEventListener("transitionend", onEnd);
+    setTimeout(clear, 650);
+  }, 110);
 }
 
 /* Drive the bar: idle -> loading -> confirm -> completed; completed advances the flow */
