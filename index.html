@@ -15,12 +15,20 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <!-- Control banner (prototype toolbar, not part of the mock) -->
   <div class="banner">
     <div class="banner__brand"><span class="dot"></span> Step reporting concepts</div>
+
+    <div class="banner__group">
+      <span class="banner__label">Version</span>
+      <select id="version-select" class="banner__select" aria-label="Prototype version">
+        <option value="v1">v1</option>
+        <option value="v2">v2</option>
+      </select>
+    </div>
 
     <div class="banner__group">
       <span class="banner__label">Concept</span>
@@ -56,6 +64,6 @@
     <div id="device" class="device is-desktop"><!-- app renders here --></div>
   </main>
 
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

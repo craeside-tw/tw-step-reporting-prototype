@@ -131,6 +131,20 @@ p { margin: 0; }
 .banner__label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--midnight-80); }
 .banner__spacer { flex: 1; }
 
+/* Version dropdown — matches the dark toolbar */
+.banner__select {
+  appearance: none; -webkit-appearance: none;
+  background-color: rgba(255,255,255,0.08);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 11px;
+  color: var(--white); border: 1px solid rgba(255,255,255,0.16); border-radius: 999px;
+  padding: 6px 28px 6px 14px; font: inherit; font-size: 13px; font-weight: 600; line-height: 1;
+  cursor: pointer;
+}
+.banner__select:hover { background-color: rgba(255,255,255,0.14); }
+.banner__select:focus-visible { outline: 2px solid var(--papaya-60); outline-offset: 1px; }
+.banner__select option { color: #111; background: #fff; }
+
 .seg { display: inline-flex; background: rgba(255,255,255,0.08); border-radius: 999px; padding: 3px; }
 .seg button {
   border: 0; background: transparent; color: var(--midnight-95);

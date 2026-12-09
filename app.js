@@ -93,7 +93,9 @@ const CTA = {
   },
 };
 
-const state = { concept: "floating", view: "desktop", screen: "dashboard" };
+/* version: "v1" = the original four concepts; "v2" = the next batch built on v1.
+   v2 currently mirrors v1 and diverges per concept as the designs land. */
+const state = { concept: "floating", view: "desktop", screen: "dashboard", version: "v1" };
 
 /* ---------- Shell ---------- */
 const NAV = [
@@ -567,6 +569,7 @@ function screenMarkup() {
 function render() {
   const device = document.getElementById("device");
   device.className = "device " + (state.view === "mobile" ? "is-mobile" : "is-desktop");
+  device.setAttribute("data-version", state.version);
 
   const isStep = ["review", "sign", "fund"].includes(state.screen);
   const shell = state.view === "mobile" ? topbar() : sidebar();
@@ -649,6 +652,8 @@ function reset() { go("dashboard"); }
 
 /* ---------- Banner ---------- */
 function syncBanner() {
+  const versionSel = document.getElementById("version-select");
+  if (versionSel) versionSel.value = state.version;
   document.querySelectorAll("[data-concept]").forEach((b) =>
     b.setAttribute("aria-pressed", b.getAttribute("data-concept") === state.concept));
   document.querySelectorAll("[data-view]").forEach((b) =>
@@ -660,6 +665,11 @@ function syncBanner() {
 }
 
 function wireBanner() {
+  const versionSel = document.getElementById("version-select");
+  if (versionSel) {
+    versionSel.value = state.version;
+    versionSel.addEventListener("change", () => { state.version = versionSel.value; render(); });
+  }
   document.querySelectorAll("[data-concept]").forEach((b) =>
     b.addEventListener("click", () => { state.concept = b.getAttribute("data-concept"); render(); }));
   document.querySelectorAll("[data-view]").forEach((b) =>
