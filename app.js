@@ -18,6 +18,7 @@ const ICONS = {
   chevronRight: P(`<path d="M9 5l7 7-7 7"/>`),
   chevronDown: P(`<path d="M5 9l7 7 7-7"/>`),
   back: P(`<path d="M19 12H5M11 6l-6 6 6 6"/>`),
+  arrowRight: P(`<path d="M4 12h15M13 6l6 6-6 6"/>`),
   check: P(`<path d="M5 12l5 5L19 7"/>`),
   close: P(`<path d="M6 6l12 12M18 6 6 18"/>`),
   sparkle: P(`<path d="M12 3.5l1.9 5.4 5.4 1.9-5.4 1.9L12 18l-1.9-5.3L4.7 10.8l5.4-1.9z"/>`),
@@ -32,6 +33,9 @@ const ICONS = {
   stamp: P(`<circle cx="12" cy="9" r="4.5"/><path d="M8 20h8M9.2 14l-.4 6M14.8 14l.4 6"/>`),
 };
 function icon(name) { return ICONS[name] || ""; }
+
+/* Dual-tone spinner (track + arc), eased rotation set in CSS */
+const SPINNER = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8.5" opacity="0.3"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5"/></svg>`;
 
 /* ---------- Flow / state ---------- */
 const SCREENS = ["dashboard", "review", "sign", "fund", "done"];
@@ -55,6 +59,7 @@ const CTA = {
     stepLabel: "Step 2 \u00b7 In progress",
     nextUp: "Sign & notarize",
     mark: "Mark as reviewed",
+    confirm: "Reviewed",
     topPrompt: "Done reviewing?",
     bottomTitle: "Looking good?",
     bottomSub: "Next, we\u2019ll walk you through signing and notarizing.",
@@ -65,6 +70,7 @@ const CTA = {
     stepLabel: "Step 3 \u00b7 In progress",
     nextUp: "Move assets into trust",
     mark: "Mark as signed",
+    confirm: "Signed",
     topPrompt: "Done signing & notarizing?",
     bottomTitle: "All signed and notarized?",
     bottomSub: "Next, you\u2019ll move your assets into the trust.",
@@ -75,6 +81,7 @@ const CTA = {
     stepLabel: "Step 4 \u00b7 In progress",
     nextUp: "All done!",
     mark: "Mark as complete",
+    confirm: "Completed",
     topPrompt: "Finished funding your trust?",
     bottomTitle: "All set?",
     bottomSub: "This is the last step in setting up your plan.",
@@ -405,8 +412,45 @@ function ctaFloating(stepKey) {
   const c = CTA[stepKey];
   return `<div class="cta-floating">
     <div class="cta-nextup"><div class="label">Next up</div><div class="value">${c.nextUp}</div></div>
-    ${markBtn(stepKey, c.mark)}
+    <button class="fab-btn" data-fab="${stepKey}" data-phase="idle" type="button">
+      <span class="fab-content">${fabContent(stepKey, "idle")}</span>
+    </button>
   </div>`;
+}
+
+/* Inner markup for each phase of the floating-bar button */
+function fabContent(stepKey, phase) {
+  const c = CTA[stepKey];
+  if (phase === "loading") return `<span class="fab-spin">${SPINNER}</span>`;
+  if (phase === "confirm") return `<span class="fab-txt">${c.confirm}</span><span class="fab-ico fab-pop">${icon("check")}</span>`;
+  if (phase === "completed") return `<span class="fab-txt">Continue</span><span class="fab-ico">${icon("arrowRight")}</span>`;
+  return `<span class="fab-txt">${c.mark}</span>`;
+}
+
+/* Smoothly swap the button's content between phases */
+function setFabPhase(btn, stepKey, phase) {
+  btn.dataset.phase = phase;
+  btn.classList.toggle("is-loading", phase === "loading");
+  btn.classList.toggle("is-completed", phase === "completed");
+  const content = btn.querySelector(".fab-content");
+  content.classList.add("is-out");
+  setTimeout(() => {
+    content.innerHTML = fabContent(stepKey, phase);
+    content.classList.remove("is-out");
+  }, 170);
+}
+
+/* Drive the button: idle -> loading -> confirm -> completed; completed advances */
+function runFab(btn) {
+  const stepKey = btn.getAttribute("data-fab");
+  const phase = btn.dataset.phase;
+  if (phase === "completed") { go(CTA[stepKey].next); return; }
+  if (phase !== "idle") return;
+  setFabPhase(btn, stepKey, "loading");
+  setTimeout(() => {
+    setFabPhase(btn, stepKey, "confirm");
+    setTimeout(() => setFabPhase(btn, stepKey, "completed"), 1000);
+  }, 1150);
 }
 
 function ctaFooter(stepKey) {
@@ -503,6 +547,8 @@ function wireScreen() {
     el.addEventListener("click", () => go(el.getAttribute("data-go"))));
   document.querySelectorAll("[data-advance]").forEach((el) =>
     el.addEventListener("click", () => advance(el.getAttribute("data-advance"))));
+  document.querySelectorAll("[data-fab]").forEach((el) =>
+    el.addEventListener("click", () => runFab(el)));
   document.querySelectorAll("[data-reset]").forEach((el) =>
     el.addEventListener("click", reset));
 }
