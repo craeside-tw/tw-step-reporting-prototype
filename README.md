@@ -18,14 +18,17 @@ product.
 
 ## Run locally
 
-No build step and no dependencies. Serve the folder with any static server:
+No build step and no dependencies. Use the bundled no-cache server so edits show
+up on a normal reload (plain `python3 -m http.server` caches CSS and JS):
 
 ```bash
 cd tw-step-reporting-prototype
-python3 -m http.server 4599
+python3 serve.py            # defaults to port 4599
 ```
 
 Then open http://localhost:4599. Opening `index.html` directly with `file://` also works.
+Any static server works for a quick look, but `serve.py` sends `Cache-Control: no-store`
+so you always get the latest files without a hard refresh.
 
 ## Using the prototype
 
