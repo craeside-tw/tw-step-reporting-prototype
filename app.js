@@ -58,6 +58,7 @@ const CTA = {
   review: {
     stepLabel: "Step 2 \u00b7 In progress",
     nextUp: "Sign & notarize",
+    barPrompt: "Done with review?",
     mark: "Mark as reviewed",
     confirm: "Reviewed",
     topPrompt: "Done reviewing?",
@@ -69,6 +70,7 @@ const CTA = {
   sign: {
     stepLabel: "Step 3 \u00b7 In progress",
     nextUp: "Move assets into trust",
+    barPrompt: "Done signing?",
     mark: "Mark as signed",
     confirm: "Signed",
     topPrompt: "Done signing & notarizing?",
@@ -80,6 +82,7 @@ const CTA = {
   fund: {
     stepLabel: "Step 4 \u00b7 In progress",
     nextUp: "All done!",
+    barPrompt: "Done funding?",
     mark: "Mark as complete",
     confirm: "Completed",
     topPrompt: "Finished funding your trust?",
@@ -409,47 +412,60 @@ function markBtn(stepKey, label) {
 }
 
 function ctaFloating(stepKey) {
-  const c = CTA[stepKey];
-  return `<div class="cta-floating">
-    <div class="cta-nextup"><div class="label">Next up</div><div class="value">${c.nextUp}</div></div>
-    <button class="fab-btn" data-fab="${stepKey}" data-phase="idle" type="button">
-      <span class="fab-content">${fabContent(stepKey, "idle")}</span>
-    </button>
-  </div>`;
+  return `<div class="cta-floating" data-fabbar="${stepKey}" data-phase="idle">${fabInner(stepKey, "idle")}</div>`;
 }
 
-/* Inner markup for each phase of the floating-bar button */
-function fabContent(stepKey, phase) {
+/* Left label + button for each phase.
+   idle/loading show the "Done with X?" prompt; confirm/completed show "Next up / <next>". */
+function fabInner(stepKey, phase) {
   const c = CTA[stepKey];
-  if (phase === "loading") return `<span class="fab-spin">${SPINNER}</span>`;
+  const left = (phase === "idle" || phase === "loading")
+    ? `<div class="fab-left single">${c.barPrompt}</div>`
+    : `<div class="fab-left"><div class="label">Next up</div><div class="value">${c.nextUp}</div></div>`;
+  const cls = `fab-btn${phase === "loading" ? " is-loading" : ""}${phase === "completed" ? " is-completed" : ""}`;
+  return `${left}<button class="${cls}" data-fab="${stepKey}" type="button"><span class="fab-content">${fabBtn(stepKey, phase)}</span></button>`;
+}
+
+function fabBtn(stepKey, phase) {
+  const c = CTA[stepKey];
+  if (phase === "loading") return `<span class="fab-txt">${c.mark}</span><span class="fab-spin">${SPINNER}</span>`;
   if (phase === "confirm") return `<span class="fab-txt">${c.confirm}</span><span class="fab-ico fab-pop">${icon("check")}</span>`;
   if (phase === "completed") return `<span class="fab-txt">Continue</span><span class="fab-ico">${icon("arrowRight")}</span>`;
   return `<span class="fab-txt">${c.mark}</span>`;
 }
 
-/* Smoothly swap the button's content between phases */
-function setFabPhase(btn, stepKey, phase) {
-  btn.dataset.phase = phase;
-  btn.classList.toggle("is-loading", phase === "loading");
-  btn.classList.toggle("is-completed", phase === "completed");
-  const content = btn.querySelector(".fab-content");
-  content.classList.add("is-out");
+/* Swap the whole bar between phases: crossfade the content and ease the width change */
+function setFabBarPhase(bar, phase) {
+  const stepKey = bar.getAttribute("data-fabbar");
+  bar.dataset.phase = phase;
+  /* On mobile the bar is full-width and fixed, so only ease the width on desktop. */
+  const animateWidth = state.view === "desktop";
+  const startW = bar.offsetWidth;
+  bar.classList.add("is-swapping");
   setTimeout(() => {
-    content.innerHTML = fabContent(stepKey, phase);
-    content.classList.remove("is-out");
+    if (animateWidth) bar.style.width = startW + "px";
+    bar.innerHTML = fabInner(stepKey, phase);
+    if (animateWidth) {
+      const endW = bar.scrollWidth;
+      void bar.offsetWidth; /* reflow so the width transition runs from startW */
+      bar.style.width = endW + "px";
+    }
+    bar.classList.remove("is-swapping");
+    if (animateWidth) setTimeout(() => { bar.style.width = ""; }, 480);
   }, 170);
 }
 
-/* Drive the button: idle -> loading -> confirm -> completed; completed advances */
-function runFab(btn) {
-  const stepKey = btn.getAttribute("data-fab");
-  const phase = btn.dataset.phase;
+/* Drive the bar: idle -> loading -> confirm -> completed; completed advances the flow */
+function runFab(bar) {
+  if (!bar) return;
+  const stepKey = bar.getAttribute("data-fabbar");
+  const phase = bar.dataset.phase;
   if (phase === "completed") { go(CTA[stepKey].next); return; }
   if (phase !== "idle") return;
-  setFabPhase(btn, stepKey, "loading");
+  setFabBarPhase(bar, "loading");
   setTimeout(() => {
-    setFabPhase(btn, stepKey, "confirm");
-    setTimeout(() => setFabPhase(btn, stepKey, "completed"), 1000);
+    setFabBarPhase(bar, "confirm");
+    setTimeout(() => setFabBarPhase(bar, "completed"), 1000);
   }, 1150);
 }
 
@@ -547,8 +563,9 @@ function wireScreen() {
     el.addEventListener("click", () => go(el.getAttribute("data-go"))));
   document.querySelectorAll("[data-advance]").forEach((el) =>
     el.addEventListener("click", () => advance(el.getAttribute("data-advance"))));
-  document.querySelectorAll("[data-fab]").forEach((el) =>
-    el.addEventListener("click", () => runFab(el)));
+  /* Delegate on the persistent bar: its inner button is recreated on each phase swap */
+  document.querySelectorAll("[data-fabbar]").forEach((bar) =>
+    bar.addEventListener("click", (e) => { if (e.target.closest(".fab-btn")) runFab(bar); }));
   document.querySelectorAll("[data-reset]").forEach((el) =>
     el.addEventListener("click", reset));
 }
