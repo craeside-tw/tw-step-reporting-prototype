@@ -1,0 +1,538 @@
+/* =====================================================================
+   Post-creation step-reporting concept prototype
+   Vanilla JS. No build step, no dependencies — drop on any static host.
+   ===================================================================== */
+
+/* ---------- Inline icons (self-contained, Carbon-style outlines) ---------- */
+const P = (d, extra = "") =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+
+const ICONS = {
+  dashboard: P(`<rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/>`),
+  document: P(`<path d="M6 2.5h7.5L18 7v14.5H6z"/><path d="M13 2.5V7h5"/><path d="M9 12.5h6M9 16h6"/>`),
+  meter: P(`<path d="M4 18a8 8 0 0 1 16 0"/><path d="M12 18l4.5-4.5"/><circle cx="12" cy="18" r="1" fill="currentColor" stroke="none"/>`),
+  dollar: P(`<circle cx="12" cy="12" r="9"/><path d="M12 6.5v11M14.7 9c-.6-.9-1.7-1.3-2.9-1.3-1.6 0-2.9.8-2.9 2.1 0 1.4 1.3 1.9 2.9 2.2 1.7.3 3 .8 3 2.2 0 1.3-1.4 2.1-3 2.1-1.2 0-2.3-.4-2.9-1.3"/>`),
+  users: P(`<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.1 2.7-5.2 6-5.2s6 2.1 6 5.2"/><path d="M16 5.4a3 3 0 0 1 0 5.2M21 20c0-2.6-1.6-4.4-4-4.9"/>`),
+  upload: P(`<path d="M12 15.5V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4.5 20h15"/>`),
+  help: P(`<circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.1 2-2.1 3.6"/><circle cx="12.2" cy="17.2" r=".8" fill="currentColor" stroke="none"/>`),
+  chevronRight: P(`<path d="M9 5l7 7-7 7"/>`),
+  chevronDown: P(`<path d="M5 9l7 7 7-7"/>`),
+  back: P(`<path d="M19 12H5M11 6l-6 6 6 6"/>`),
+  check: P(`<path d="M5 12l5 5L19 7"/>`),
+  close: P(`<path d="M6 6l12 12M18 6 6 18"/>`),
+  sparkle: P(`<path d="M12 3.5l1.9 5.4 5.4 1.9-5.4 1.9L12 18l-1.9-5.3L4.7 10.8l5.4-1.9z"/>`),
+  home: P(`<path d="M4 11l8-6.5 8 6.5"/><path d="M6 10.2V20h12v-9.8"/>`),
+  car: P(`<path d="M4 13l1.8-5h12.4L20 13"/><path d="M4 13h16v5H4z"/><circle cx="7.5" cy="18" r="1.4"/><circle cx="16.5" cy="18" r="1.4"/>`),
+  finance: P(`<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>`),
+  umbrella: P(`<path d="M12 3.2v1.8M3 12a9 9 0 0 1 18 0z"/><path d="M12 12v6a2.4 2.4 0 0 0 4.8 0"/>`),
+  building: P(`<path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M15 9h2a2 2 0 0 1 2 2v10"/><path d="M8 7h4M8 11h4M8 15h4"/>`),
+  parcel: P(`<path d="M3.5 7.3 12 3.5l8.5 3.8v9.4L12 20.5 3.5 16.7z"/><path d="M3.5 7.3 12 11l8.5-3.7M12 11v9.5"/>`),
+  menu: P(`<path d="M4 7h16M4 12h16M4 17h16"/>`),
+  id: P(`<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M14 10h4M14 13.5h4M5.2 16c.6-1.5 2-2.2 3.3-2.2S11.2 14.5 11.8 16"/>`),
+  stamp: P(`<circle cx="12" cy="9" r="4.5"/><path d="M8 20h8M9.2 14l-.4 6M14.8 14l.4 6"/>`),
+};
+function icon(name) { return ICONS[name] || ""; }
+
+/* ---------- Flow / state ---------- */
+const SCREENS = ["dashboard", "review", "sign", "fund", "done"];
+const SCREEN_NAMES = {
+  dashboard: "Dashboard",
+  review: "Review docs",
+  sign: "Sign & notarize",
+  fund: "Fund trust",
+  done: "Complete",
+};
+const CONCEPTS = {
+  floating: "Floating action bar",
+  topcard: "Top action card",
+  bottom: "Bottom of page",
+  footer: "Fixed footer",
+};
+
+/* Self-report CTA copy per step (matches the Figma strings) */
+const CTA = {
+  review: {
+    stepLabel: "Step 2 \u00b7 In progress",
+    nextUp: "Sign & notarize",
+    mark: "Mark as reviewed",
+    topPrompt: "Done reviewing?",
+    bottomTitle: "Looking good?",
+    bottomSub: "Next, we\u2019ll walk you through signing and notarizing.",
+    next: "sign",
+    flash: "Marked as reviewed",
+  },
+  sign: {
+    stepLabel: "Step 3 \u00b7 In progress",
+    nextUp: "Move assets into trust",
+    mark: "Mark as signed",
+    topPrompt: "Done signing & notarizing?",
+    bottomTitle: "All signed and notarized?",
+    bottomSub: "Next, you\u2019ll move your assets into the trust.",
+    next: "fund",
+    flash: "Marked as signed",
+  },
+  fund: {
+    stepLabel: "Step 4 \u00b7 In progress",
+    nextUp: "All done!",
+    mark: "Mark as complete",
+    topPrompt: "Finished funding your trust?",
+    bottomTitle: "All set?",
+    bottomSub: "This is the last step in setting up your plan.",
+    next: "done",
+    flash: "Plan complete",
+  },
+};
+
+const state = { concept: "floating", view: "desktop", screen: "dashboard" };
+
+/* ---------- Shell ---------- */
+const NAV = [
+  ["dashboard", "Dashboard", true],
+  ["document", "Documents", false],
+  ["meter", "Plan strength", false],
+  ["dollar", "Estate inventory", false],
+  ["users", "People", false],
+  ["upload", "Digital safe", false],
+  ["help", "Support", false],
+];
+
+function sidebar() {
+  return `
+  <aside class="sidebar">
+    <div class="logo">trust <span class="amp">&amp;</span> will</div>
+    <div>
+      <div class="nav-head">Your estate plan</div>
+      <nav class="nav" style="margin-top:12px">
+        ${NAV.map(([ic, label, active]) => `
+          <button class="nav-item ${active ? "is-active" : ""}">${icon(ic)}<span>${label}</span></button>`).join("")}
+      </nav>
+    </div>
+    <div class="nav-spacer"></div>
+    <div class="user-row">
+      <div class="avatar">A</div>
+      <div style="flex:1">
+        <div class="name">Allie McKinley</div>
+        <div class="plan">Trust plan</div>
+      </div>
+      <button class="nav-item" style="width:auto;padding:6px">${icon("chevronDown")}</button>
+    </div>
+  </aside>`;
+}
+
+function topbar() {
+  return `
+  <header class="topbar">
+    <div class="logo">trust <span class="amp">&amp;</span> will</div>
+    <div class="right">
+      <div class="avatar">A</div>
+      <button class="menu-btn">${icon("menu")}</button>
+    </div>
+  </header>`;
+}
+
+/* ---------- Page header (step pages) ---------- */
+function stepHeader(stepKey, title, subtitle) {
+  const topCard = state.concept === "topcard" ? ctaTopCard(stepKey) : "";
+  return `
+    <button class="back-link" data-go="dashboard">${icon("back")}<span>Back to dashboard</span></button>
+    <div class="page-title-row">
+      <div class="grow">
+        <h1 class="t-title-pg">${title}</h1>
+        <p class="page-subtitle body-md">${subtitle}</p>
+      </div>
+      ${topCard}
+    </div>`;
+}
+
+/* ---------- Dashboard ---------- */
+function dashboard(done = false) {
+  const hero = done
+    ? `<div class="hero">
+         <span class="pill-tag">All set</span>
+         <h1 class="t-display">Your plan is complete</h1>
+         <p class="body-lg">You\u2019ve reviewed, signed, and funded your trust. We\u2019ll keep everything safe and remind you when anything needs another look.</p>
+         <button class="btn btn-primary" data-reset>Back to start</button>
+       </div>`
+    : `<div class="hero">
+         <span class="pill-tag">Next step</span>
+         <h1 class="t-display">Review your documents</h1>
+         <p class="body-lg">Carefully check your choices, appointments, and distribution rules before making them legally binding.</p>
+         <button class="btn btn-primary" data-go="review">Start</button>
+       </div>`;
+
+  return `
+  <div class="main-inner">
+    <div class="breadcrumb">California-based Revocable Living Trust</div>
+    <div class="page-title-row">
+      <div class="grow"><h1 class="t-title-lg">The Chliyeh-McKinley Trust</h1></div>
+      <div class="search-pill">${icon("sparkle")}<span>How can I help today?</span></div>
+    </div>
+
+    <div class="section">
+      <div class="dash-grid">
+        ${hero}
+        ${milestoneCard(done)}
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2 class="t-title-sm">Reports</h2><h2 class="t-title-sm" style="margin-left:auto">Assets</h2></div>
+      <div class="reports-grid">
+        <div class="report-rows">
+          ${reportRow("Estate tax report", "Tax liability & exemptions")}
+          <div class="divider"></div>
+          ${reportRow("Distribution flow report", "Beneficiaries & asset allocation")}
+          <div class="divider"></div>
+          ${reportRow("Estate plan report", "Full plan summary")}
+        </div>
+        <div class="assets-card">
+          <div class="assets-art"></div>
+          <div style="flex:1">
+            <a href="#">Total assets listed</a>
+            <div class="big-num">$2,763,866</div>
+            <a href="#" class="view">View</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2 class="t-title-sm">Resources</h2></div>
+      <div class="resources-grid">
+        <div class="res-card">
+          <div>
+            <h3 class="t-title-md">Ask the Estate Assistant</h3>
+            <p class="body-sm" style="color:var(--gray-40);margin-top:2px">Quick answers about your plan.</p>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start">
+            <span class="suggest">What counts as an asset?</span>
+            <span class="suggest">Can I change my trustees later?</span>
+            <span class="suggest">What\u2019s \u201cfunding\u201d a trust?</span>
+          </div>
+          <button class="btn btn-outline">Ask your own question</button>
+        </div>
+        <div class="res-card">
+          <h3 class="t-title-md">Articles & guides</h3>
+          <div class="res-list">
+            <div class="row"><span>What is a last will?</span>${icon("chevronRight")}</div>
+            <div class="row"><span>Will preparation checklist</span>${icon("chevronRight")}</div>
+            <div class="row"><span>How to choose a guardian</span>${icon("chevronRight")}</div>
+          </div>
+          <button class="btn btn-outline">View all articles</button>
+        </div>
+        <div class="res-card center">
+          <div class="attorney-art"></div>
+          <h3 class="t-title-md">Talk to an estate attorney</h3>
+          <p class="body-sm" style="color:var(--gray-40)">Get personalized answers about your life, assets, and your state\u2019s laws.</p>
+          <button class="btn btn-outline">Learn more</button>
+          <p class="fineprint">$299 for unlimited 30-minute calls for a year</p>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function reportRow(title, sub) {
+  return `<div class="report-row"><div class="grow"><div class="title">${title}</div><div class="sub">${sub}</div></div>${icon("chevronRight")}</div>`;
+}
+
+function milestoneCard(done) {
+  if (done) {
+    return `
+    <div class="card milestone-card">
+      <div class="ms-header"><div class="name" style="font-family:var(--font-title);font-size:20px">The plan is completed</div></div>
+      ${msDone("Create your plan")}
+      ${msDone("Review documents")}
+      ${msDone("Sign & notarize")}
+      ${msDone("Move assets into trust")}
+    </div>`;
+  }
+  return `
+  <div class="card milestone-card">
+    <div class="ms-header"><div class="step">Step 2</div><div class="name">Review documents</div></div>
+    <div class="ms-tasks">
+      <button class="ms-task current" data-go="review" style="border:0;background:transparent;text-align:left;width:100%">
+        <span class="marker"><span class="dot-current"></span></span>
+        <span style="flex:1">Confirm your review</span><span class="next">Next</span>
+      </button>
+    </div>
+    <div class="ms-header upcoming"><div class="step">Step 3</div><div class="name">Sign & notarize</div></div>
+    <div class="ms-tasks"><div class="ms-task upcoming"><span class="marker"><span class="ring-upcoming"></span></span><span>Confirm you\u2019ve signed</span></div></div>
+    <div class="ms-header upcoming"><div class="step">Step 4</div><div class="name">Move assets into trust</div></div>
+    <div class="ms-tasks"><div class="ms-task upcoming"><span class="marker"><span class="ring-upcoming"></span></span><span>Confirm you\u2019ve moved assets</span></div></div>
+  </div>`;
+}
+
+function msDone(label) {
+  return `<div class="ms-header"><span class="done-pill">Done</span><div class="name">${label}</div>
+    <div class="ms-tasks" style="padding:8px 0 4px"><div class="ms-task"><span class="marker"><span class="check-done">${icon("check")}</span></span><span>${label}</span></div></div></div>`;
+}
+
+/* ---------- Review page ---------- */
+const DOCS = [
+  ["Revocable Living Trust", "Central hub for management, control, and distribution of assets during life and after death."],
+  ["Schedule of Assets", "List of assets intended for the trust, funded or not; some (e.g. retirement) may pass outside the trust."],
+  ["Certification of Trust", "For third parties: summary of key trust terms without full trust details."],
+  ["Pour Over Will", "Your final wishes for your possessions and dependents."],
+  ["HIPAA Authorization", "Authorizes trusted individuals to receive your protected health information for specified purposes."],
+  ["Power of attorney", "Authorize someone to act on your behalf in legal and financial matters."],
+  ["Advance Health Care Directive", "Specify your preferences for health care and medical treatment if you are ever unable to decide."],
+];
+
+function reviewPage() {
+  return `
+  <div class="main-inner">
+    ${stepHeader("review", "Review your documents", "Take a few minutes to confirm your documents list the right people in the right roles, and represent your wishes as you described them.")}
+
+    <div class="section card promo-banner" style="background:var(--sand-99)">
+      <div class="grow">
+        <p class="body-md semibold" style="color:var(--near-black)">Talk to an estate planning attorney</p>
+        <p class="body-sm" style="color:var(--near-black)">Review your documents one-on-one with a licensed attorney who can answer questions about your plan.</p>
+      </div>
+      <button class="btn btn-tonal">Get attorney support ($299)</button>
+      <button class="close">${icon("close")}</button>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2 class="t-title-sm" style="color:var(--gray-10)">Your documents</h2><button class="btn-flat" style="margin-left:auto">Back to edit</button></div>
+      <div class="doc-table">
+        ${DOCS.map(([t, s]) => `<div class="doc-row"><div class="grow"><div class="title">${t}</div><div class="sub">${s}</div></div>${icon("chevronRight")}</div>`).join("")}
+      </div>
+    </div>
+    ${state.concept === "bottom" ? ctaBottom("review") : ""}
+  </div>`;
+}
+
+/* ---------- Sign page ---------- */
+function signPage() {
+  return `
+  <div class="main-inner">
+    ${stepHeader("sign", "Sign & notarize", "We\u2019ll walk you through each step to sign and notarize the documents that need it.")}
+    <div class="section stepper">
+      <div class="step-block">
+        <div class="step-main">
+          <div class="step-head"><div class="step-marker">1</div><h3 class="t-title-md">Get your documents</h3></div>
+          <div class="step-body">
+            <p class="lead body-md">You have two options for obtaining a physical copy of your documents \u2014 we can ship them to you, or you can download and print them yourself.</p>
+            <div class="btn-row">
+              <button class="btn btn-tonal">${icon("parcel")}Ship my docs to me</button>
+              <button class="btn btn-outline">Download all</button>
+            </div>
+          </div>
+        </div>
+        <div class="step-art"></div>
+      </div>
+
+      <div class="step-block">
+        <div class="step-main">
+          <div class="step-head"><div class="step-marker">2</div><h3 class="t-title-md">Sign & notarize</h3></div>
+          <div class="step-body">
+            <p class="lead body-md">Once you have a physical copy of your documents, you\u2019ll need to sign and notarize according to the instructions included in each document.</p>
+            <div class="btn-row">
+              <span class="chip">${icon("stamp")}Why do I need a notary?</span>
+              <span class="chip">${icon("id")}What identification do I need to get my documents notarized?</span>
+            </div>
+            <div class="notary-grid">
+              <div class="notary-card">
+                <div style="display:flex;align-items:center;gap:8px"><h4 style="flex:1">Mobile notary</h4><span class="body-sm" style="color:var(--gray-50)">provided by Trust & Will</span></div>
+                <p class="body-md">Schedule a notary & two witnesses to come to you.</p>
+                <div>
+                  <div class="feature">${icon("check")}<span>Notary and witnesses provided \u2014 they come to you</span></div>
+                  <div class="feature">${icon("check")}<span>Schedule a time that works for you</span></div>
+                </div>
+                <p class="body-sm semibold">* Covers all documents.</p>
+                <button class="btn btn-tonal" style="align-self:flex-start">Schedule notary (+$200)</button>
+              </div>
+              <div class="notary-card alt">
+                <h4>Prefer to find your own notary?</h4>
+                <p class="body-md">Notarize your documents with a local notary. Costs vary depending on state. <span class="learn-more">Learn more</span></p>
+                <p class="body-sm muted">Many banks and credit unions offer notary services, but some won\u2019t notarize estate planning documents, so call ahead before you go.</p>
+                <div class="btn-row" style="justify-content:flex-end">
+                  <button class="btn btn-outline">Find a UPS store</button>
+                  <button class="btn btn-outline">Google search</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    ${state.concept === "bottom" ? ctaBottom("sign") : ""}
+  </div>`;
+}
+
+/* ---------- Fund page ---------- */
+const ASSETS = [
+  ["home", "Real estate", "Homes, land, and other titled property where county records show who owns the asset. Funding usually means recording a new deed so your trustees hold title."],
+  ["car", "Vehicles", "Cars, trucks, boats, RVs, and other DMV-titled assets. Funding goes through the state motor vehicle agency, not the county recorder."],
+  ["finance", "Bank accounts", "Checking, savings, and taxable investment accounts that are not retirement plans. Fund with beneficiary forms and/or changing who owns the account."],
+  ["finance", "Retirement & tax-advantaged accounts", "401(k), IRA, 403(b), HSA, 529, and similar plans. Fund with beneficiary designations on the plan\u2019s forms \u2014 not by retitling into the trust."],
+  ["umbrella", "Life insurance", "Term and permanent policies where death benefit proceeds matter for your plan. Usually funded by beneficiary designation."],
+  ["building", "Business interests", "Ownership in an LLC, partnership, or corporation \u2014 membership shares, stock, or similar interests on the company\u2019s books."],
+  ["building", "Personal property", "Furniture, jewelry, collectibles, and other items without deeds or titles. Funding is documenting intent that they are trust property."],
+];
+
+function fundPage() {
+  return `
+  <div class="main-inner">
+    ${stepHeader("fund", "Transfer assets into your trust", "The Chliyeh-McKinley Trust \u00b7 Fund your trust")}
+    <div class="section fund-lead">
+      <div class="grow">
+        <h3 class="t-title-sm" style="color:var(--gray-10);margin:0 0 8px">What \u201cfunding\u201d means for your trust</h3>
+        <p class="body-md" style="color:var(--gray-40)">Funding aligns each asset with your trust\u2019s distribution rules, including backups your bank cannot set alone. Until you transfer or update beneficiaries, that asset is not governed by the trust.</p>
+      </div>
+      <div class="guide-card">
+        <div style="flex:1">
+          <p class="body-sm" style="color:var(--near-black);margin-bottom:12px">Download the trust funding guide for easy offline access.</p>
+          <button class="btn btn-tonal" style="background:var(--blue-95);color:var(--midnight-30)">${icon("upload")}Download</button>
+        </div>
+        <div class="guide-art"></div>
+      </div>
+    </div>
+    <div class="section asset-rows">
+      ${ASSETS.map(([ic, t, s]) => `<div class="asset-row"><div class="asset-icon">${icon(ic)}</div><div class="grow"><div class="title">${t}</div><div class="sub">${s}</div></div>${icon("chevronRight")}</div>`).join("")}
+    </div>
+    ${state.concept === "bottom" ? ctaBottom("fund") : ""}
+  </div>`;
+}
+
+/* ---------- CTA concept renderers ---------- */
+function markBtn(stepKey, label) {
+  return `<button class="btn btn-primary" data-advance="${stepKey}">${label}${icon("check")}</button>`;
+}
+
+function ctaFloating(stepKey) {
+  const c = CTA[stepKey];
+  return `<div class="cta-floating">
+    <div class="cta-nextup"><div class="label">Next up</div><div class="value">${c.nextUp}</div></div>
+    ${markBtn(stepKey, c.mark)}
+  </div>`;
+}
+
+function ctaFooter(stepKey) {
+  const c = CTA[stepKey];
+  return `<div class="cta-footer"><div class="inner">
+    <div class="cta-nextup"><div class="label">Next up</div><div class="value">${c.nextUp}</div></div>
+    ${markBtn(stepKey, c.mark)}
+  </div></div>`;
+}
+
+function ctaTopCard(stepKey) {
+  const c = CTA[stepKey];
+  return `<div class="cta-topcard">
+    <div class="status">
+      <div class="step"><span class="dot"></span>${c.stepLabel}</div>
+      <div class="prompt">${c.topPrompt}</div>
+    </div>
+    <button class="btn-flat" data-advance="${stepKey}">Mark complete</button>
+  </div>`;
+}
+
+function ctaBottom(stepKey) {
+  const c = CTA[stepKey];
+  return `<div class="cta-bottom">
+    <div class="grow"><div class="title">${c.bottomTitle}</div><div class="sub">${c.bottomSub}</div></div>
+    ${markBtn(stepKey, c.mark)}
+  </div>`;
+}
+
+/* floating + footer are overlays inside .main (absolute); topcard/bottom are inline */
+function overlayCta(stepKey) {
+  if (state.concept === "floating") return ctaFloating(stepKey);
+  if (state.concept === "footer") return ctaFooter(stepKey);
+  return "";
+}
+
+/* ---------- Render ---------- */
+function screenMarkup() {
+  switch (state.screen) {
+    case "review": return reviewPage();
+    case "sign": return signPage();
+    case "fund": return fundPage();
+    case "done": return dashboard(true);
+    default: return dashboard(false);
+  }
+}
+
+function render() {
+  const device = document.getElementById("device");
+  device.className = "device " + (state.view === "mobile" ? "is-mobile" : "is-desktop");
+
+  const isStep = ["review", "sign", "fund"].includes(state.screen);
+  const shell = state.view === "mobile" ? topbar() : sidebar();
+
+  device.innerHTML = `
+    <div class="app">
+      ${shell}
+      <div class="main">
+        <div class="main-scroll">${screenMarkup()}</div>
+        ${isStep ? overlayCta(state.screen) : ""}
+      </div>
+    </div>`;
+
+  syncBanner();
+  wireScreen();
+}
+
+function flash(msg) {
+  const main = document.querySelector(".main");
+  if (!main) return;
+  const f = document.createElement("div");
+  f.className = "flash";
+  f.textContent = msg + "  \u2713";
+  main.appendChild(f);
+  setTimeout(() => f.remove(), 1900);
+}
+
+/* ---------- Events ---------- */
+function go(screen) {
+  state.screen = screen;
+  render();
+  const s = document.querySelector(".main-scroll");
+  if (s) s.scrollTop = 0;
+}
+
+function advance(stepKey) {
+  const c = CTA[stepKey];
+  flash(c.flash);
+  setTimeout(() => go(c.next), 420);
+}
+
+function wireScreen() {
+  document.querySelectorAll("[data-go]").forEach((el) =>
+    el.addEventListener("click", () => go(el.getAttribute("data-go"))));
+  document.querySelectorAll("[data-advance]").forEach((el) =>
+    el.addEventListener("click", () => advance(el.getAttribute("data-advance"))));
+  document.querySelectorAll("[data-reset]").forEach((el) =>
+    el.addEventListener("click", reset));
+}
+
+function reset() { go("dashboard"); }
+
+/* ---------- Banner ---------- */
+function syncBanner() {
+  document.querySelectorAll("[data-concept]").forEach((b) =>
+    b.setAttribute("aria-pressed", b.getAttribute("data-concept") === state.concept));
+  document.querySelectorAll("[data-view]").forEach((b) =>
+    b.setAttribute("aria-pressed", b.getAttribute("data-view") === state.view));
+  document.getElementById("step-name").textContent = SCREEN_NAMES[state.screen];
+  const idx = SCREENS.indexOf(state.screen);
+  document.getElementById("flow-prev").disabled = idx <= 0;
+  document.getElementById("flow-next").disabled = idx >= SCREENS.length - 1;
+}
+
+function wireBanner() {
+  document.querySelectorAll("[data-concept]").forEach((b) =>
+    b.addEventListener("click", () => { state.concept = b.getAttribute("data-concept"); render(); }));
+  document.querySelectorAll("[data-view]").forEach((b) =>
+    b.addEventListener("click", () => { state.view = b.getAttribute("data-view"); render(); }));
+  document.getElementById("flow-prev").addEventListener("click", () => {
+    const i = SCREENS.indexOf(state.screen); if (i > 0) go(SCREENS[i - 1]);
+  });
+  document.getElementById("flow-next").addEventListener("click", () => {
+    const i = SCREENS.indexOf(state.screen); if (i < SCREENS.length - 1) go(SCREENS[i + 1]);
+  });
+  document.getElementById("btn-reset").addEventListener("click", reset);
+}
+
+document.addEventListener("DOMContentLoaded", () => { wireBanner(); render(); });
