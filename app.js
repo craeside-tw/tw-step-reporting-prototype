@@ -31,6 +31,7 @@ const ICONS = {
   menu: P(`<path d="M4 7h16M4 12h16M4 17h16"/>`),
   id: P(`<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M14 10h4M14 13.5h4M5.2 16c.6-1.5 2-2.2 3.3-2.2S11.2 14.5 11.8 16"/>`),
   stamp: P(`<circle cx="12" cy="9" r="4.5"/><path d="M8 20h8M9.2 14l-.4 6M14.8 14l.4 6"/>`),
+  kebab: P(`<circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/>`),
 };
 function icon(name) { return ICONS[name] || ""; }
 
@@ -94,8 +95,39 @@ const CTA = {
 };
 
 /* version: "v1" = the original four concepts; "v2" = the next batch built on v1.
-   v2 currently mirrors v1 and diverges per concept as the designs land. */
-const state = { concept: "floating", view: "desktop", screen: "dashboard", version: "v1" };
+   Only the floating concept has a v2 design so far; other concepts fall back to v1. */
+const state = {
+  concept: "floating", view: "desktop", screen: "dashboard", version: "v1",
+  done: { review: false, sign: false, fund: false }, /* v2 per-step completion */
+  completedAt: {}, /* v2 completion dates, M/D/YY */
+};
+
+/* ---------- v2 floating card (Figma node 38544:40353) ----------
+   Copy pulled from the real spec. The card sits on each step page; the flow is
+   dashboard -> step -> back to dashboard, not step -> step. */
+const V2_ORDER = ["review", "sign", "fund"];
+const V2_CTA = {
+  review: { label: "Step 2 \u2013 Review documents", prompt: "All set? Mark as reviewed",
+            doneLabel: "Step 2", doneText: "Documents reviewed" },
+  sign:   { label: "Step 3 \u2013 Sign & notarize", prompt: "Made it official? Mark as done",
+            doneLabel: "Sign & notarize", doneText: "Completed" },
+  fund:   { label: "Step 4 \u2013 Trust funding", prompt: "Everything settled? Mark as done",
+            doneLabel: "Trust funding", doneText: "Completed" },
+};
+const V2_HERO = {
+  review: { title: "Review your documents",
+            body: "Carefully check your choices, appointments, and distribution rules before making them legally binding." },
+  sign:   { title: "Sign & notarize",
+            body: "We\u2019ll walk you through signing and notarizing the documents that need it." },
+  fund:   { title: "Transfer assets into your trust",
+            body: "Move each asset under your trust\u2019s distribution rules so it\u2019s governed the way you planned." },
+};
+
+function isV2Floating() { return state.version === "v2" && state.concept === "floating"; }
+function nextV2Step() { return V2_ORDER.find((s) => !state.done[s]) || null; }
+function fmtDate(d = new Date()) {
+  return `${d.getMonth() + 1}/${d.getDate()}/${String(d.getFullYear()).slice(-2)}`;
+}
 
 /* ---------- Shell ---------- */
 const NAV = [
@@ -144,6 +176,18 @@ function topbar() {
 
 /* ---------- Page header (step pages) ---------- */
 function stepHeader(stepKey, title, subtitle) {
+  if (isV2Floating()) {
+    const complete = state.done[stepKey];
+    const badge = `<span class="status-badge${complete ? " is-complete" : ""}">${complete ? "Completed" : "In progress"}</span>`;
+    return `
+    <button class="back-link" data-go="dashboard">${icon("back")}<span>Save & exit</span></button>
+    <div class="page-title-row">
+      <div class="grow">
+        <h1 class="t-title-pg">${title}${badge}</h1>
+        <p class="page-subtitle body-md">${subtitle}</p>
+      </div>
+    </div>`;
+  }
   const topCard = state.concept === "topcard" ? ctaTopCard(stepKey) : "";
   return `
     <button class="back-link" data-go="dashboard">${icon("back")}<span>Back to dashboard</span></button>
@@ -158,19 +202,36 @@ function stepHeader(stepKey, title, subtitle) {
 
 /* ---------- Dashboard ---------- */
 function dashboard(done = false) {
-  const hero = done
-    ? `<div class="hero">
+  const v2 = isV2Floating();
+  const next = v2 ? nextV2Step() : null;
+  if (v2) done = next === null;
+
+  const completeHero = `<div class="hero">
          <span class="pill-tag">All set</span>
          <h1 class="t-display">Your plan is complete</h1>
          <p class="body-lg">You\u2019ve reviewed, signed, and funded your trust. We\u2019ll keep everything safe and remind you when anything needs another look.</p>
          <button class="btn btn-primary" data-reset>Back to start</button>
-       </div>`
-    : `<div class="hero">
+       </div>`;
+
+  let hero;
+  if (done) {
+    hero = completeHero;
+  } else if (v2) {
+    const h = V2_HERO[next];
+    hero = `<div class="hero">
+         <span class="pill-tag">Next step</span>
+         <h1 class="t-display">${h.title}</h1>
+         <p class="body-lg">${h.body}</p>
+         <button class="btn btn-primary" data-go="${next}">Start</button>
+       </div>`;
+  } else {
+    hero = `<div class="hero">
          <span class="pill-tag">Next step</span>
          <h1 class="t-display">Review your documents</h1>
          <p class="body-lg">Carefully check your choices, appointments, and distribution rules before making them legally binding.</p>
          <button class="btn btn-primary" data-go="review">Start</button>
        </div>`;
+  }
 
   return `
   <div class="main-inner">
@@ -183,7 +244,7 @@ function dashboard(done = false) {
     <div class="section">
       <div class="dash-grid">
         ${hero}
-        ${milestoneCard(done)}
+        ${v2 ? milestoneCardV2(next) : milestoneCard(done)}
       </div>
     </div>
 
@@ -278,6 +339,41 @@ function milestoneCard(done) {
 function msDone(label) {
   return `<div class="ms-header"><span class="done-pill">Done</span><div class="name">${label}</div>
     <div class="ms-tasks" style="padding:8px 0 4px"><div class="ms-task"><span class="marker"><span class="check-done">${icon("check")}</span></span><span>${label}</span></div></div></div>`;
+}
+
+/* v2 milestone: reflects which steps are done and routes to the next one. */
+function milestoneCardV2(next) {
+  const NAME = { create: "Create your plan", review: "Review documents", sign: "Sign & notarize", fund: "Move assets into trust" };
+  const TASK = { review: "Confirm your review", sign: "Confirm you\u2019ve signed", fund: "Confirm you\u2019ve moved assets" };
+  const STEPNO = { review: "Step 2", sign: "Step 3", fund: "Step 4" };
+
+  if (next === null) {
+    return `
+    <div class="card milestone-card">
+      <div class="ms-header"><div class="name" style="font-family:var(--font-title);font-size:20px">The plan is completed</div></div>
+      ${msDone(NAME.create)}${msDone(NAME.review)}${msDone(NAME.sign)}${msDone(NAME.fund)}
+    </div>`;
+  }
+
+  let rows = msDone(NAME.create);
+  for (const key of V2_ORDER) {
+    if (state.done[key]) { rows += msDone(NAME[key]); continue; }
+    if (key === next) {
+      rows += `
+      <div class="ms-header"><div class="step">${STEPNO[key]}</div><div class="name">${NAME[key]}</div></div>
+      <div class="ms-tasks">
+        <button class="ms-task current" data-go="${key}" style="border:0;background:transparent;text-align:left;width:100%">
+          <span class="marker"><span class="dot-current"></span></span>
+          <span style="flex:1">${TASK[key]}</span><span class="next">Next</span>
+        </button>
+      </div>`;
+    } else {
+      rows += `
+      <div class="ms-header upcoming"><div class="step">${STEPNO[key]}</div><div class="name">${NAME[key]}</div></div>
+      <div class="ms-tasks"><div class="ms-task upcoming"><span class="marker"><span class="ring-upcoming"></span></span><span>${TASK[key]}</span></div></div>`;
+    }
+  }
+  return `<div class="card milestone-card">${rows}</div>`;
 }
 
 /* ---------- Review page ---------- */
@@ -550,9 +646,136 @@ function ctaBottom(stepKey) {
 
 /* floating + footer are overlays inside .main (absolute); topcard/bottom are inline */
 function overlayCta(stepKey) {
+  if (isV2Floating()) return ctaFloatingV2(stepKey);
   if (state.concept === "floating") return ctaFloating(stepKey);
   if (state.concept === "footer") return ctaFooter(stepKey);
   return "";
+}
+
+/* ---------- v2 floating card ---------- */
+function ctaFloatingV2(stepKey) {
+  const phase = state.done[stepKey] ? "complete" : "idle";
+  const delay = FAB_ENTER_DELAY[stepKey] || "2s";
+  return `<div class="cta-v2" data-v2card="${stepKey}" data-phase="${phase}" style="--fab-delay:${delay}">${v2Inner(stepKey, phase)}</div>`;
+}
+
+function v2Inner(stepKey, phase) {
+  const c = V2_CTA[stepKey];
+  if (phase === "complete") {
+    const date = state.completedAt[stepKey] || fmtDate();
+    return `
+      <div class="v2-text">
+        <div class="v2-label">${c.doneLabel}</div>
+        <div class="v2-title">${c.doneText} ${date}</div>
+      </div>
+      <div class="v2-actions">
+        <button class="v2-home" type="button" data-v2home="${stepKey}">Return home</button>
+        <div class="v2-menu-wrap">
+          <button class="v2-kebab" type="button" data-v2kebab aria-label="More options" aria-expanded="false" aria-haspopup="true">${icon("kebab")}</button>
+          <div class="v2-menu" role="menu" hidden>
+            <button class="v2-menu-item" type="button" role="menuitem" data-v2undo="${stepKey}">Undo</button>
+          </div>
+        </div>
+      </div>`;
+  }
+  const btnInner = phase === "loading"
+    ? `<span class="v2-spin">${SPINNER}</span>`
+    : `<span class="v2-check">${icon("check")}</span>`;
+  return `
+    <div class="v2-text">
+      <div class="v2-label">${c.label}</div>
+      <div class="v2-title">${c.prompt}</div>
+    </div>
+    <button class="v2-circle${phase === "loading" ? " is-loading" : ""}" type="button" data-v2mark="${stepKey}" aria-label="${c.prompt}">${btnInner}</button>`;
+}
+
+/* Crossfade the card contents and animate its width to match the new state
+   (same Material 3 emphasized easing used by the v1 bar). */
+function swapV2Contents(card, html) {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const animate = state.view === "desktop" && !reduce;
+  if (!animate) { card.innerHTML = html; return; }
+
+  const startW = card.offsetWidth;
+  card.classList.add("is-swapping");
+  setTimeout(() => {
+    card.innerHTML = html;
+    card.style.transition = "none";
+    card.style.width = "";
+    const endW = card.offsetWidth;
+    card.style.width = startW + "px";
+    void card.offsetWidth;
+    card.style.transition = "";
+    card.style.width = endW + "px";
+    card.classList.remove("is-swapping");
+
+    let done = false;
+    const clear = () => { if (done) return; done = true; card.style.width = ""; card.removeEventListener("transitionend", onEnd); };
+    const onEnd = (e) => { if (e.target === card && e.propertyName === "width") clear(); };
+    card.addEventListener("transitionend", onEnd);
+    setTimeout(clear, 650);
+  }, 110);
+}
+
+function setV2Phase(card, phase) {
+  const stepKey = card.getAttribute("data-v2card");
+  card.dataset.phase = phase;
+  if (phase === "complete") updateV2Badge(true);
+  if (phase === "idle") updateV2Badge(false);
+  swapV2Contents(card, v2Inner(stepKey, phase));
+}
+
+function updateV2Badge(complete) {
+  const badge = document.querySelector(".status-badge");
+  if (!badge) return;
+  badge.textContent = complete ? "Completed" : "In progress";
+  badge.classList.toggle("is-complete", complete);
+}
+
+/* idle -> loading -> complete (no auto-advance; the card waits on this page) */
+function runV2Mark(card) {
+  if (card.dataset.phase !== "idle") return;
+  const stepKey = card.getAttribute("data-v2card");
+  setV2Phase(card, "loading");
+  setTimeout(() => {
+    state.completedAt[stepKey] = fmtDate();
+    setV2Phase(card, "complete");
+  }, 1150);
+}
+
+/* "Return home" commits the step as done and sends the user back to the dashboard */
+function returnV2Home(card) {
+  const stepKey = card.getAttribute("data-v2card");
+  state.done[stepKey] = true;
+  go("dashboard");
+}
+
+/* Undo resets the current step back to the in-progress card */
+function undoV2(card) {
+  const stepKey = card.getAttribute("data-v2card");
+  state.done[stepKey] = false;
+  delete state.completedAt[stepKey];
+  setV2Phase(card, "idle");
+}
+
+function toggleV2Menu(card) {
+  const menu = card.querySelector(".v2-menu");
+  const btn = card.querySelector(".v2-kebab");
+  if (!menu || !btn) return;
+  if (menu.hasAttribute("hidden")) {
+    menu.removeAttribute("hidden");
+    btn.setAttribute("aria-expanded", "true");
+    const close = (e) => {
+      if (e.target.closest(".v2-menu-wrap")) return;
+      menu.setAttribute("hidden", "");
+      btn.setAttribute("aria-expanded", "false");
+      document.removeEventListener("click", close, true);
+    };
+    setTimeout(() => document.addEventListener("click", close, true), 0);
+  } else {
+    menu.setAttribute("hidden", "");
+    btn.setAttribute("aria-expanded", "false");
+  }
 }
 
 /* ---------- Render ---------- */
@@ -572,10 +795,12 @@ function render() {
   device.setAttribute("data-version", state.version);
 
   const isStep = ["review", "sign", "fund"].includes(state.screen);
-  const shell = state.view === "mobile" ? topbar() : sidebar();
+  /* v2 step pages drop the left navigation; it only shows on dashboard pages. */
+  const hideNav = isV2Floating() && isStep;
+  const shell = state.view === "mobile" ? topbar() : (hideNav ? "" : sidebar());
 
   device.innerHTML = `
-    <div class="app">
+    <div class="app${hideNav ? " no-nav" : ""}">
       ${shell}
       <div class="main">
         <div class="main-scroll">${screenMarkup()}</div>
@@ -619,6 +844,14 @@ function wireScreen() {
   /* Delegate on the persistent bar: its inner button is recreated on each phase swap */
   document.querySelectorAll("[data-fabbar]").forEach((bar) =>
     bar.addEventListener("click", (e) => { if (e.target.closest(".fab-btn")) runFab(bar); }));
+  /* Delegate on the persistent v2 card; its inner buttons are recreated on each swap */
+  document.querySelectorAll("[data-v2card]").forEach((card) =>
+    card.addEventListener("click", (e) => {
+      if (e.target.closest("[data-v2mark]")) return runV2Mark(card);
+      if (e.target.closest("[data-v2home]")) return returnV2Home(card);
+      if (e.target.closest("[data-v2undo]")) return undoV2(card);
+      if (e.target.closest("[data-v2kebab]")) return toggleV2Menu(card);
+    }));
   document.querySelectorAll("[data-reset]").forEach((el) =>
     el.addEventListener("click", reset));
   /* Dismiss the attorney upsell banner (not persisted; reappears on re-render) */
@@ -648,7 +881,11 @@ function dismissPromo(card) {
   setTimeout(finish, 600);
 }
 
-function reset() { go("dashboard"); }
+function reset() {
+  state.done = { review: false, sign: false, fund: false };
+  state.completedAt = {};
+  go("dashboard");
+}
 
 /* ---------- Banner ---------- */
 function syncBanner() {

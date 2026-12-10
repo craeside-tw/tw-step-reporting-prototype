@@ -573,6 +573,90 @@ p { margin: 0; }
 @keyframes flash-out { to { opacity: 0; transform: translate(-50%, -8px);} }
 
 /* =====================================================================
+   v2 — floating card (rounded rectangle; Figma node 38544:40353)
+   ===================================================================== */
+.status-badge {
+  display: inline-block; vertical-align: middle; margin-left: 12px;
+  font-family: var(--font-body); font-weight: 600; font-size: 12px; line-height: 16px;
+  color: var(--midnight-30); background: var(--blue-95);
+  border-radius: 999px; padding: 4px 10px;
+}
+.status-badge.is-complete { color: #1f7a3d; background: #e7f4ec; }
+
+.cta-v2 {
+  position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+  width: min(486px, calc(100% - 64px));
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  background: var(--sand-99); border-radius: 16px;
+  padding: 20px 20px 20px 24px;
+  box-shadow: 10px 0 20.6px 14px #3f3c440f, -5px 8px 9.6px 0 #3f3c442b;
+  z-index: 20;
+  transition: width .4s cubic-bezier(.2, 0, 0, 1);
+  animation: fab-enter .55s cubic-bezier(.2, 0, 0, 1) both;
+  animation-delay: var(--fab-delay, 0s);
+}
+/* clip only while the width animates so content crossfades cleanly;
+   otherwise stays visible so the overflow menu can escape the card */
+.cta-v2.is-swapping { overflow: hidden; }
+.cta-v2 > * { transition: opacity .13s ease; }
+.cta-v2.is-swapping > * { opacity: 0; }
+
+.v2-text { display: flex; flex-direction: column; min-width: 0; }
+.v2-label { font-family: var(--font-body); font-weight: 400; font-size: 14px; line-height: 20px; color: var(--gray-40); }
+.v2-title { font-family: var(--font-body); font-weight: 600; font-size: 16px; line-height: 24px; color: var(--near-black); white-space: nowrap; }
+
+.v2-circle {
+  flex-shrink: 0; width: 44px; height: 44px; border: 0; cursor: pointer;
+  border-radius: 999px; background: var(--blue-30); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  transition: background-color .25s ease, transform .2s ease;
+}
+.v2-circle:hover { background: #00578f; }
+.v2-circle:active { transform: scale(.94); }
+.v2-circle svg { width: 20px; height: 20px; }
+.v2-circle.is-loading { cursor: default; }
+.v2-spin { display: inline-flex; width: 20px; height: 20px; }
+.v2-spin svg { animation: fab-spin .85s cubic-bezier(.65,.15,.35,.85) infinite; }
+
+.v2-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.v2-home {
+  border: 0; background: transparent; cursor: pointer; white-space: nowrap;
+  font-family: var(--font-body); font-weight: 600; font-size: 14px; line-height: 20px;
+  color: var(--blue-30); padding: 6px 16px; border-radius: 999px;
+  transition: background-color .15s ease;
+}
+.v2-home:hover { background: var(--blue-95); }
+
+.v2-menu-wrap { position: relative; }
+.v2-kebab {
+  width: 32px; height: 32px; border: 0; background: transparent; cursor: pointer;
+  border-radius: 30px; color: var(--near-black);
+  display: flex; align-items: center; justify-content: center;
+  transition: background-color .15s ease;
+}
+.v2-kebab:hover { background: var(--accent-1); }
+.v2-kebab svg { width: 24px; height: 24px; }
+.v2-menu {
+  position: absolute; right: 0; bottom: calc(100% + 8px);
+  min-width: 148px; padding: 6px;
+  background: #fff; border: 1px solid var(--accent-1); border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(63,60,68,0.2); z-index: 30;
+}
+.v2-menu[hidden] { display: none; }
+.v2-menu-item {
+  width: 100%; text-align: left; border: 0; background: transparent; cursor: pointer;
+  font-family: var(--font-body); font-weight: 500; font-size: 14px; line-height: 20px;
+  color: var(--near-black); padding: 9px 10px; border-radius: 8px;
+}
+.v2-menu-item:hover { background: var(--accent-1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cta-v2 { animation: none; transition-duration: .01ms; }
+  .cta-v2 > *, .v2-circle { transition-duration: .01ms; }
+  .v2-spin svg { animation-duration: 1.2s; animation-timing-function: linear; }
+}
+
+/* =====================================================================
    Mobile shell + responsive content
    ===================================================================== */
 .device.is-mobile .sidebar { display: none; }
@@ -609,6 +693,8 @@ p { margin: 0; }
 
 /* Mobile CTA adaptations */
 .device.is-mobile .cta-floating { width: calc(100% - 32px); max-width: none; justify-content: space-between; padding: 12px 12px 12px 28px; border-radius: 40px; bottom: 16px; }
+.device.is-mobile .cta-v2 { width: calc(100% - 32px); bottom: 16px; padding: 16px 16px 16px 20px; }
+.device.is-mobile .v2-title { white-space: normal; }
 .device.is-mobile .cta-topcard { width: 100%; margin-top: 12px; }
 
 /* Narrow real-window fallback for desktop view */
