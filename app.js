@@ -619,12 +619,9 @@ function ctaStepBottom(stepKey, n) {
   const c = V2B_CTA[stepKey];
   return `
       <div class="step-block cta-step" data-b2card="${stepKey}" data-phase="${phase}">
-        <div class="cta-step-head">
-          <div class="step-marker">${n}</div>
-          <div class="grow">
-            <h3 class="t-title-md">${c.title}</h3>
-            <p class="body-md cta-step-desc">${c.desc}</p>
-          </div>
+        <div class="step-main">
+          <div class="step-head"><div class="step-marker">${n}</div><h3 class="t-title-md">${c.title}</h3></div>
+          <div class="step-body"><p class="lead body-md">${c.desc}</p></div>
         </div>
         <div class="cta-step-action">${b2Inner(stepKey, phase)}</div>
       </div>`;

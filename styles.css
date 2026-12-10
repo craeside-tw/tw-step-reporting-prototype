@@ -594,13 +594,13 @@ p { margin: 0; }
 }
 .attorney-link:hover { color: var(--near-black); }
 
-/* v2 "bottom of page": final numbered section is the CTA */
-.cta-step { align-items: center; }
-.cta-step-head { display: flex; align-items: flex-start; gap: 16px; flex: 1; min-width: 0; }
-.cta-step-head .grow { flex: 1; min-width: 0; }
-.cta-step-desc { color: var(--gray-40); margin-top: 4px; max-width: 560px; }
+/* v2 "bottom of page": final numbered section is the CTA. It reuses the regular
+   .step-head / .step-body so the marker, title and description line up exactly
+   like the other numbered sections; the button sits centered on the right. */
+.cta-step { align-items: center; padding-right: 24px; }
+.cta-step .step-head { margin-bottom: 16px; }
 .cta-step-action { display: flex; align-items: center; gap: 8px; flex-shrink: 0; transition: opacity .15s ease; }
-.device.is-mobile .cta-step { align-items: stretch; }
+.device.is-mobile .cta-step { align-items: stretch; padding-right: 16px; }
 .device.is-mobile .cta-step-action { margin-top: 12px; }
 .device.is-mobile .cta-step-action .btn-primary { flex: 1; }
 
