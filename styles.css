@@ -583,6 +583,17 @@ p { margin: 0; }
 }
 .status-badge.is-complete { color: #1f7a3d; background: #e7f4ec; }
 
+/* v2 step header: Save & exit left, help pill right, on one line */
+.step-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.step-top .back-link { margin-left: -8px; }
+.attorney-link {
+  display: inline-block; margin-top: 14px; padding: 0;
+  background: transparent; border: 0; cursor: pointer;
+  font-family: var(--font-body); font-weight: 600; font-size: 16px; line-height: 24px;
+  color: #474747; text-decoration: underline; text-underline-position: from-font;
+}
+.attorney-link:hover { color: var(--near-black); }
+
 .cta-v2 {
   position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
   width: min(486px, calc(100% - 64px));
@@ -613,7 +624,8 @@ p { margin: 0; }
 }
 .v2-circle:hover { background: #00578f; }
 .v2-circle:active { transform: scale(.94); }
-.v2-circle svg { width: 20px; height: 20px; }
+.v2-circle svg { width: 20px; height: 20px; display: block; }
+.v2-check { display: inline-flex; width: 20px; height: 20px; }
 .v2-circle.is-loading { cursor: default; }
 .v2-spin { display: inline-flex; width: 20px; height: 20px; }
 .v2-spin svg { animation: fab-spin .85s cubic-bezier(.65,.15,.35,.85) infinite; }
@@ -672,7 +684,8 @@ p { margin: 0; }
 .topbar .menu-btn svg { width: 22px; height: 22px; color: var(--midnight-20); }
 
 .device.is-mobile .page-title-row { flex-direction: column; }
-.device.is-mobile .page-title-row .search-pill { display: none; }
+.device.is-mobile .page-title-row .search-pill,
+.device.is-mobile .step-top .search-pill { display: none; }
 .device.is-mobile .dash-grid { grid-template-columns: 1fr; }
 .device.is-mobile .milestone-card { height: auto; }
 .device.is-mobile .reports-grid,

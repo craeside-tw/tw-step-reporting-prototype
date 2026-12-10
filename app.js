@@ -179,12 +179,21 @@ function stepHeader(stepKey, title, subtitle) {
   if (isV2Floating()) {
     const complete = state.done[stepKey];
     const badge = `<span class="status-badge${complete ? " is-complete" : ""}">${complete ? "Completed" : "In progress"}</span>`;
+    const sub = subtitle ? `<p class="page-subtitle body-md">${subtitle}</p>` : "";
+    /* Review swaps the v1 attorney banner for a simple underlined link (Figma 38544:44948) */
+    const attorney = stepKey === "review"
+      ? `<button class="attorney-link" type="button">Want to review with a licensed attorney?</button>`
+      : "";
     return `
-    <button class="back-link" data-go="dashboard">${icon("back")}<span>Save & exit</span></button>
+    <div class="step-top">
+      <button class="back-link" data-go="dashboard">${icon("back")}<span>Save & exit</span></button>
+      <div class="search-pill">${icon("sparkle")}<span>How can I help today?</span></div>
+    </div>
     <div class="page-title-row">
       <div class="grow">
         <h1 class="t-title-pg">${title}${badge}</h1>
-        <p class="page-subtitle body-md">${subtitle}</p>
+        ${sub}
+        ${attorney}
       </div>
     </div>`;
   }
@@ -392,14 +401,14 @@ function reviewPage() {
   <div class="main-inner">
     ${stepHeader("review", "Review your documents", "Take a few minutes to confirm your documents list the right people in the right roles, and represent your wishes as you described them.")}
 
-    <div class="section card promo-banner" style="background:var(--sand-99)">
+    ${isV2Floating() ? "" : `<div class="section card promo-banner" style="background:var(--sand-99)">
       <div class="grow">
         <p class="body-md semibold" style="color:var(--near-black)">Talk to an estate planning attorney</p>
         <p class="body-sm" style="color:var(--near-black)">Review your documents one-on-one with a licensed attorney who can answer questions about your plan.</p>
       </div>
       <button class="btn btn-tonal">Get attorney support ($299)</button>
       <button class="close">${icon("close")}</button>
-    </div>
+    </div>`}
 
     <div class="section">
       <div class="section-head"><h2 class="t-title-sm" style="color:var(--gray-10)">Your documents</h2><button class="btn-flat" style="margin-left:auto">Back to edit</button></div>
@@ -483,7 +492,7 @@ const ASSETS = [
 function fundPage() {
   return `
   <div class="main-inner">
-    ${stepHeader("fund", "Transfer assets into your trust", "The Chliyeh-McKinley Trust \u00b7 Fund your trust")}
+    ${stepHeader("fund", "Transfer assets into your trust", isV2Floating() ? "" : "The Chliyeh-McKinley Trust \u00b7 Fund your trust")}
     <div class="section fund-lead">
       <div class="grow">
         <h3 class="t-title-sm" style="color:var(--gray-10);margin:0 0 8px">What \u201cfunding\u201d means for your trust</h3>
