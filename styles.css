@@ -594,6 +594,16 @@ p { margin: 0; }
 }
 .attorney-link:hover { color: var(--near-black); }
 
+/* v2 "bottom of page": final numbered section is the CTA */
+.cta-step { align-items: center; }
+.cta-step-head { display: flex; align-items: flex-start; gap: 16px; flex: 1; min-width: 0; }
+.cta-step-head .grow { flex: 1; min-width: 0; }
+.cta-step-desc { color: var(--gray-40); margin-top: 4px; max-width: 560px; }
+.cta-step-action { display: flex; align-items: center; gap: 8px; flex-shrink: 0; transition: opacity .15s ease; }
+.device.is-mobile .cta-step { align-items: stretch; }
+.device.is-mobile .cta-step-action { margin-top: 12px; }
+.device.is-mobile .cta-step-action .btn-primary { flex: 1; }
+
 .cta-v2 {
   position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
   width: min(486px, calc(100% - 64px));

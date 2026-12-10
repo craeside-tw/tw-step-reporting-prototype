@@ -123,7 +123,11 @@ const V2_HERO = {
             body: "Move each asset under your trust\u2019s distribution rules so it\u2019s governed the way you planned." },
 };
 
-function isV2Floating() { return state.version === "v2" && state.concept === "floating"; }
+/* Concepts that have a v2 design; others fall back to v1 even in v2. */
+const V2_CONCEPTS = ["floating", "bottom"];
+function isV2() { return state.version === "v2" && V2_CONCEPTS.includes(state.concept); }
+function isV2Floating() { return isV2() && state.concept === "floating"; }
+function isV2Bottom() { return isV2() && state.concept === "bottom"; }
 function nextV2Step() { return V2_ORDER.find((s) => !state.done[s]) || null; }
 function fmtDate(d = new Date()) {
   return `${d.getMonth() + 1}/${d.getDate()}/${String(d.getFullYear()).slice(-2)}`;
@@ -176,7 +180,7 @@ function topbar() {
 
 /* ---------- Page header (step pages) ---------- */
 function stepHeader(stepKey, title, subtitle) {
-  if (isV2Floating()) {
+  if (isV2()) {
     const complete = state.done[stepKey];
     const badge = `<span class="status-badge${complete ? " is-complete" : ""}">${complete ? "Completed" : "In progress"}</span>`;
     const sub = subtitle ? `<p class="page-subtitle body-md">${subtitle}</p>` : "";
@@ -211,7 +215,7 @@ function stepHeader(stepKey, title, subtitle) {
 
 /* ---------- Dashboard ---------- */
 function dashboard(done = false) {
-  const v2 = isV2Floating();
+  const v2 = isV2();
   const next = v2 ? nextV2Step() : null;
   if (v2) done = next === null;
 
@@ -421,11 +425,9 @@ function reviewPage() {
 }
 
 /* ---------- Sign page ---------- */
-function signPage() {
+/* The two shared sign step-blocks (used by v1 and v2 bottom). */
+function signSteps() {
   return `
-  <div class="main-inner">
-    ${stepHeader("sign", "Sign & notarize", "We\u2019ll walk you through each step to sign and notarize the documents that need it.")}
-    <div class="section stepper">
       <div class="step-block">
         <div class="step-main">
           <div class="step-head"><div class="step-marker">1</div><h3 class="t-title-md">Get your documents</h3></div>
@@ -472,8 +474,14 @@ function signPage() {
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </div>`;
+}
+
+function signPage() {
+  return `
+  <div class="main-inner">
+    ${stepHeader("sign", "Sign & notarize", "We\u2019ll walk you through each step to sign and notarize the documents that need it.")}
+    <div class="section stepper">${signSteps()}</div>
     ${state.concept === "bottom" ? ctaBottom("sign") : ""}
   </div>`;
 }
@@ -511,6 +519,163 @@ function fundPage() {
     </div>
     ${state.concept === "bottom" ? ctaBottom("fund") : ""}
   </div>`;
+}
+
+/* =====================================================================
+   v2 "bottom of page" concept — every step is numbered sections, and the
+   final numbered section is the CTA ("Mark as ...") with floating-bar
+   interactivity: loads, then becomes "Back to dashboard" + an undo overflow.
+   ===================================================================== */
+const V2B_CTA = {
+  review: { title: "All done reviewing?", desc: "Once you\u2019re happy with your documents, mark them as reviewed to move on to the next step.", mark: "Mark as reviewed" },
+  sign:   { title: "Are your documents signed & notarized?", desc: "Next up, we\u2019ll take a closer look at your assets and what needs to be moved into your trust", mark: "Mark as signed" },
+  fund:   { title: "Done with moving assets into your trust?", desc: "Once you\u2019ve reviewed your options and you\u2019re happy with your designations and asset ownership, your estate plan will be complete.", mark: "Mark as complete" },
+};
+
+function chipAI(text) {
+  return `<span class="chip">${icon("sparkle")}<span>${text}</span></span>`;
+}
+
+function reviewPageV2b() {
+  return `
+  <div class="main-inner">
+    ${stepHeader("review", "Review your documents", "Take a few minutes to confirm your documents list the right people in the right roles, and represent your wishes as you described them.")}
+    <div class="section stepper">
+      <div class="step-block">
+        <div class="step-main">
+          <div class="step-head"><div class="step-marker">1</div><h3 class="t-title-md">Check your documents for accuracy</h3></div>
+          <div class="step-body">
+            <p class="lead body-md">Make sure everyone\u2019s names are spelled correctly, birthdates are accurate, and addresses are all correct. This is a final look before we ship your documents and you get them notarized.</p>
+            <div class="btn-row">
+              ${chipAI("What does {legal_term} mean?")}
+              ${chipAI("What if I need to make a change in a document?")}
+            </div>
+            <div class="section-head" style="margin-top:8px"><h2 class="t-title-sm" style="color:var(--gray-10)">Your documents</h2><button class="btn-flat" style="margin-left:auto">Back to edit</button></div>
+            <div class="doc-table">
+              ${DOCS.map(([t, s]) => `<div class="doc-row"><div class="grow"><div class="title">${t}</div><div class="sub">${s}</div></div>${icon("chevronRight")}</div>`).join("")}
+            </div>
+          </div>
+        </div>
+      </div>
+      ${ctaStepBottom("review", 2)}
+    </div>
+  </div>`;
+}
+
+function signPageV2b() {
+  return `
+  <div class="main-inner">
+    ${stepHeader("sign", "Sign & notarize", "We\u2019ll walk you through each step to sign and notarize the documents that need it.")}
+    <div class="section stepper">
+      ${signSteps()}
+      ${ctaStepBottom("sign", 3)}
+    </div>
+  </div>`;
+}
+
+function fundPageV2b() {
+  return `
+  <div class="main-inner">
+    ${stepHeader("fund", "Transfer assets into your trust", "")}
+    <div class="section stepper">
+      <div class="step-block">
+        <div class="step-main">
+          <div class="step-head"><div class="step-marker">1</div><h3 class="t-title-md">Download the trust funding guide</h3></div>
+          <div class="step-body">
+            <p class="lead body-md">Funding aligns each asset with your trust\u2019s distribution rules, including backups your bank cannot set alone. Until you transfer or update beneficiaries, that asset is not governed by the trust.</p>
+          </div>
+        </div>
+        <div class="guide-card">
+          <div style="flex:1">
+            <p class="body-sm" style="color:var(--near-black);margin-bottom:12px">Download the trust funding guide for easy offline access.</p>
+            <button class="btn btn-tonal" style="background:var(--blue-95);color:var(--midnight-30)">${icon("upload")}Download</button>
+          </div>
+          <div class="guide-art"></div>
+        </div>
+      </div>
+      <div class="step-block">
+        <div class="step-main">
+          <div class="step-head"><div class="step-marker">2</div><h3 class="t-title-md">Review the guidance for each of your assets</h3></div>
+          <div class="step-body">
+            <p class="lead body-md">Once you\u2019ve reviewed your options and you\u2019re happy with your designations and asset ownership, your estate plan will be complete.</p>
+            <div class="btn-row">
+              ${chipAI("What is Right of Survivorship?")}
+              ${chipAI("How do I move my account into my trust?")}
+            </div>
+            <div class="asset-rows">
+              ${ASSETS.map(([ic, t, s]) => `<div class="asset-row"><div class="asset-icon">${icon(ic)}</div><div class="grow"><div class="title">${t}</div><div class="sub">${s}</div></div>${icon("chevronRight")}</div>`).join("")}
+            </div>
+          </div>
+        </div>
+      </div>
+      ${ctaStepBottom("fund", 3)}
+    </div>
+  </div>`;
+}
+
+/* The final numbered section: a prompt plus the state-machine CTA button */
+function ctaStepBottom(stepKey, n) {
+  const phase = state.done[stepKey] ? "complete" : "idle";
+  const c = V2B_CTA[stepKey];
+  return `
+      <div class="step-block cta-step" data-b2card="${stepKey}" data-phase="${phase}">
+        <div class="cta-step-head">
+          <div class="step-marker">${n}</div>
+          <div class="grow">
+            <h3 class="t-title-md">${c.title}</h3>
+            <p class="body-md cta-step-desc">${c.desc}</p>
+          </div>
+        </div>
+        <div class="cta-step-action">${b2Inner(stepKey, phase)}</div>
+      </div>`;
+}
+
+function b2Inner(stepKey, phase) {
+  const c = V2B_CTA[stepKey];
+  if (phase === "complete") {
+    return `
+      <button class="btn btn-primary" type="button" data-b2home="${stepKey}">Back to dashboard</button>
+      <div class="v2-menu-wrap">
+        <button class="v2-kebab" type="button" data-b2kebab aria-label="More options" aria-expanded="false" aria-haspopup="true">${icon("kebab")}</button>
+        <div class="v2-menu" role="menu" hidden><button class="v2-menu-item" type="button" role="menuitem" data-b2undo="${stepKey}">Undo</button></div>
+      </div>`;
+  }
+  if (phase === "loading") {
+    return `<button class="btn btn-primary is-loading" type="button" disabled><span class="fab-txt">${c.mark}</span><span class="fab-spin">${SPINNER}</span></button>`;
+  }
+  return `<button class="btn btn-primary" type="button" data-b2mark="${stepKey}">${c.mark}${icon("check")}</button>`;
+}
+
+/* idle -> loading -> complete; the button then reads "Back to dashboard" + undo */
+function runB2Mark(row) {
+  if (row.dataset.phase !== "idle") return;
+  const stepKey = row.getAttribute("data-b2card");
+  setB2Phase(row, "loading");
+  setTimeout(() => { state.completedAt[stepKey] = fmtDate(); setB2Phase(row, "complete"); }, 1150);
+}
+
+function setB2Phase(row, phase) {
+  const stepKey = row.getAttribute("data-b2card");
+  row.dataset.phase = phase;
+  if (phase === "complete") updateV2Badge(true);
+  if (phase === "idle") updateV2Badge(false);
+  const action = row.querySelector(".cta-step-action");
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce || state.view === "mobile") { action.innerHTML = b2Inner(stepKey, phase); return; }
+  action.style.opacity = "0";
+  setTimeout(() => { action.innerHTML = b2Inner(stepKey, phase); action.style.opacity = "1"; }, 140);
+}
+
+/* "Back to dashboard" commits the step; undo resets it to in progress */
+function returnB2Home(row) {
+  state.done[row.getAttribute("data-b2card")] = true;
+  go("dashboard");
+}
+function undoB2(row) {
+  const stepKey = row.getAttribute("data-b2card");
+  state.done[stepKey] = false;
+  delete state.completedAt[stepKey];
+  setB2Phase(row, "idle");
 }
 
 /* ---------- CTA concept renderers ---------- */
@@ -792,9 +957,9 @@ function toggleV2Menu(card) {
 /* ---------- Render ---------- */
 function screenMarkup() {
   switch (state.screen) {
-    case "review": return reviewPage();
-    case "sign": return signPage();
-    case "fund": return fundPage();
+    case "review": return isV2Bottom() ? reviewPageV2b() : reviewPage();
+    case "sign": return isV2Bottom() ? signPageV2b() : signPage();
+    case "fund": return isV2Bottom() ? fundPageV2b() : fundPage();
     case "done": return dashboard(true);
     default: return dashboard(false);
   }
@@ -807,7 +972,7 @@ function render() {
 
   const isStep = ["review", "sign", "fund"].includes(state.screen);
   /* v2 step pages drop the left navigation; it only shows on dashboard pages. */
-  const hideNav = isV2Floating() && isStep;
+  const hideNav = isV2() && isStep;
   const shell = state.view === "mobile" ? topbar() : (hideNav ? "" : sidebar());
 
   device.innerHTML = `
@@ -862,6 +1027,14 @@ function wireScreen() {
       if (e.target.closest("[data-v2home]")) return returnV2Home(card);
       if (e.target.closest("[data-v2undo]")) return undoV2(card);
       if (e.target.closest("[data-v2kebab]")) return toggleV2Menu(card);
+    }));
+  /* Delegate on the persistent v2 bottom CTA section (buttons are recreated on swap) */
+  document.querySelectorAll("[data-b2card]").forEach((row) =>
+    row.addEventListener("click", (e) => {
+      if (e.target.closest("[data-b2mark]")) return runB2Mark(row);
+      if (e.target.closest("[data-b2home]")) return returnB2Home(row);
+      if (e.target.closest("[data-b2undo]")) return undoB2(row);
+      if (e.target.closest("[data-b2kebab]")) return toggleV2Menu(row);
     }));
   document.querySelectorAll("[data-reset]").forEach((el) =>
     el.addEventListener("click", reset));
