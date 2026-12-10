@@ -662,10 +662,12 @@ function overlayCta(stepKey) {
 }
 
 /* ---------- v2 floating card ---------- */
+/* v2 steps are reached one at a time from the dashboard, so the card fades up
+   on a fixed 1600ms delay rather than the staggered v1 timings. */
+const V2_ENTER_DELAY = "1600ms";
 function ctaFloatingV2(stepKey) {
   const phase = state.done[stepKey] ? "complete" : "idle";
-  const delay = FAB_ENTER_DELAY[stepKey] || "2s";
-  return `<div class="cta-v2" data-v2card="${stepKey}" data-phase="${phase}" style="--fab-delay:${delay}">${v2Inner(stepKey, phase)}</div>`;
+  return `<div class="cta-v2" data-v2card="${stepKey}" data-phase="${phase}" style="--fab-delay:${V2_ENTER_DELAY}">${v2Inner(stepKey, phase)}</div>`;
 }
 
 function v2Inner(stepKey, phase) {
