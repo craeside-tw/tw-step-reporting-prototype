@@ -1158,8 +1158,12 @@ function reset() {
 function syncBanner() {
   const versionSel = document.getElementById("version-select");
   if (versionSel) versionSel.value = state.version;
-  document.querySelectorAll("[data-concept]").forEach((b) =>
-    b.setAttribute("aria-pressed", b.getAttribute("data-concept") === state.concept));
+  /* Top card is a v1-only concept; hide it in v2 */
+  document.querySelectorAll("[data-concept]").forEach((b) => {
+    const unavailable = state.version === "v2" && b.getAttribute("data-concept") === "topcard";
+    b.hidden = unavailable;
+    b.setAttribute("aria-pressed", b.getAttribute("data-concept") === state.concept);
+  });
   document.querySelectorAll("[data-view]").forEach((b) =>
     b.setAttribute("aria-pressed", b.getAttribute("data-view") === state.view));
   document.getElementById("step-name").textContent = SCREEN_NAMES[state.screen];
@@ -1172,7 +1176,11 @@ function wireBanner() {
   const versionSel = document.getElementById("version-select");
   if (versionSel) {
     versionSel.value = state.version;
-    versionSel.addEventListener("change", () => { state.version = versionSel.value; render(); });
+    versionSel.addEventListener("change", () => {
+      state.version = versionSel.value;
+      if (state.version === "v2" && state.concept === "topcard") state.concept = "floating";
+      render();
+    });
   }
   document.querySelectorAll("[data-concept]").forEach((b) =>
     b.addEventListener("click", () => { state.concept = b.getAttribute("data-concept"); render(); }));
