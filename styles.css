@@ -562,6 +562,68 @@ p { margin: 0; }
 .device.is-mobile .cta-footer { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
 .cta-footer .inner { width: 100%; max-width: 1005px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; }
 
+/* v2 fixed footer — bottom bar with modal-gated completion (Figma 38544:40599) */
+.cta-ffv2 {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  background: var(--sand-95); padding: 12px 56px;
+  box-shadow: 0 -5px 8.7px rgba(0,0,0,0.1);
+  z-index: 20;
+  animation: ffv2-enter .5s cubic-bezier(.2,0,0,1) both;
+  animation-delay: .25s;
+}
+@keyframes ffv2-enter { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: translateY(0); } }
+.ffv2-inner { max-width: 1005px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 24px; transition: opacity .18s ease; }
+.ffv2-label { display: flex; flex-direction: column; min-width: 0; }
+.ffv2-step { font-family: var(--font-body); font-size: 14px; line-height: 20px; color: var(--gray-40); }
+.ffv2-prompt, .ffv2-done { font-family: var(--font-body); font-weight: 600; font-size: 16px; line-height: 24px; color: var(--near-black); }
+.ffv2-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.ffv2-home { border: 0; background: transparent; cursor: pointer; font-family: var(--font-body); font-weight: 600; font-size: 14px; line-height: 20px; color: var(--blue-30); padding: 6px 16px; border-radius: 999px; transition: background .15s ease; }
+.ffv2-home:hover { background: var(--blue-95); }
+.device.is-mobile .cta-ffv2 { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+.device.is-mobile .ffv2-inner { gap: 12px; }
+
+/* Confirmation modal */
+.ffmodal-scrim {
+  position: absolute; inset: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+  background: rgba(38,36,41,0); transition: background .25s ease;
+}
+.ffmodal-scrim.is-open { background: rgba(38,36,41,0.45); }
+.ffmodal {
+  width: 560px; max-width: 100%; max-height: calc(100% - 48px);
+  display: flex; flex-direction: column; overflow: hidden; position: relative;
+  background: #fff; border-radius: 9px; box-shadow: 8px 16px 24px rgba(63,60,68,0.11);
+  opacity: 0; transform: translateY(10px) scale(.97);
+  transition: opacity .28s cubic-bezier(.2,0,0,1), transform .3s cubic-bezier(.2,0,0,1);
+}
+.ffmodal-scrim.is-open .ffmodal { opacity: 1; transform: none; }
+.ffmodal-main { display: flex; flex-direction: column; gap: 20px; padding: 24px 32px 32px; overflow-y: auto; }
+.ffmodal-head { display: flex; flex-direction: column; gap: 4px; }
+.ffmodal-eyebrow { font-family: var(--font-body); font-weight: 600; font-size: 14px; line-height: 20px; color: #00578f; margin: 0; }
+.ffmodal-title { font-family: var(--font-title); font-size: 24px; line-height: 28px; letter-spacing: .25px; color: #000; margin: 0; }
+.ffmodal-group { display: flex; flex-direction: column; gap: 8px; }
+.ffmodal-caption { font-family: var(--font-body); font-weight: 600; font-size: 12px; line-height: 16px; color: #000; margin: 0; }
+.ffmodal-sub { font-family: var(--font-body); font-size: 16px; line-height: 24px; color: var(--gray-40); margin: 0; }
+.ffmodal-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ffmodal-checks li { display: flex; gap: 8px; align-items: flex-start; font-family: var(--font-body); font-size: 16px; line-height: 24px; color: #000; }
+.ffmodal-checks li svg { width: 24px; height: 24px; flex-shrink: 0; color: #000; margin-top: 1px; }
+.ffmodal-note { font-family: var(--font-body); font-size: 16px; line-height: 24px; color: var(--gray-40); margin: 0; }
+.ffmodal-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--accent-1); }
+.ffmodal-actions .btn { height: 40px; min-height: 40px; padding: 8px 24px; border-radius: 30px; font-size: 16px; line-height: 24px; }
+.ffmodal-cancel { background: #fff; border: 1px solid var(--gray-80); color: #000; }
+.ffmodal-cancel:hover { background: rgba(0,0,0,0.03); }
+.ffmodal-close {
+  position: absolute; top: 16px; right: 16px; width: 32px; height: 32px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--gray-80); background: #fff; border-radius: 999px; cursor: pointer; color: #000;
+}
+.ffmodal-close svg { width: 20px; height: 20px; }
+.ffmodal-close:hover { background: rgba(0,0,0,0.03); }
+@media (prefers-reduced-motion: reduce) {
+  .cta-ffv2 { animation: none; }
+  .ffmodal-scrim, .ffmodal { transition-duration: .01ms; }
+}
+
 /* Done confirmation toast */
 .flash {
   position: absolute; top: 16px; left: 50%; transform: translateX(-50%);

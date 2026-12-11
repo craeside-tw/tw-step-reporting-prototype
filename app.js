@@ -124,12 +124,13 @@ const V2_HERO = {
 };
 
 /* Concepts that have a v2 design; others fall back to v1 even in v2. */
-const V2_CONCEPTS = ["floating", "bottom"];
-/* Concepts not yet available in v2 — hidden from the controls (footer v2 design in progress) */
-const V2_HIDDEN_CONCEPTS = ["topcard", "footer"];
+const V2_CONCEPTS = ["floating", "bottom", "footer"];
+/* Concepts not yet available in v2 — hidden from the controls */
+const V2_HIDDEN_CONCEPTS = ["topcard"];
 function isV2() { return state.version === "v2" && V2_CONCEPTS.includes(state.concept); }
 function isV2Floating() { return isV2() && state.concept === "floating"; }
 function isV2Bottom() { return isV2() && state.concept === "bottom"; }
+function isV2Footer() { return isV2() && state.concept === "footer"; }
 function nextV2Step() { return V2_ORDER.find((s) => !state.done[s]) || null; }
 function fmtDate(d = new Date()) {
   return `${d.getMonth() + 1}/${d.getDate()}/${String(d.getFullYear()).slice(-2)}`;
@@ -188,7 +189,7 @@ function stepHeader(stepKey, title, subtitle) {
     const sub = subtitle ? `<p class="page-subtitle body-md">${subtitle}</p>` : "";
     /* Review swaps the v1 attorney banner for a simple underlined link (Figma 38544:44948) */
     const attorney = stepKey === "review"
-      ? `<button class="attorney-link" type="button">Want to review with a licensed attorney?</button>`
+      ? `<button class="attorney-link" type="button">Do you want to review your documents with a licensed attorney?</button>`
       : "";
     return `
     <div class="step-top">
@@ -407,7 +408,7 @@ function reviewPage() {
   <div class="main-inner">
     ${stepHeader("review", "Review your documents", "Take a few minutes to confirm your documents list the right people in the right roles, and represent your wishes as you described them.")}
 
-    ${isV2Floating() ? "" : `<div class="section card promo-banner" style="background:var(--sand-99)">
+    ${isV2() ? "" : `<div class="section card promo-banner" style="background:var(--sand-99)">
       <div class="grow">
         <p class="body-md semibold" style="color:var(--near-black)">Talk to an estate planning attorney</p>
         <p class="body-sm" style="color:var(--near-black)">Review your documents one-on-one with a licensed attorney who can answer questions about your plan.</p>
@@ -502,7 +503,7 @@ const ASSETS = [
 function fundPage() {
   return `
   <div class="main-inner">
-    ${stepHeader("fund", "Transfer assets into your trust", isV2Floating() ? "" : "The Chliyeh-McKinley Trust \u00b7 Fund your trust")}
+    ${stepHeader("fund", "Transfer assets into your trust", isV2() ? "" : "The Chliyeh-McKinley Trust \u00b7 Fund your trust")}
     <div class="section fund-lead">
       <div class="grow">
         <h3 class="t-title-sm" style="color:var(--gray-10);margin:0 0 8px">What \u201cfunding\u201d means for your trust</h3>
@@ -763,6 +764,166 @@ function undoB2(row) {
   setB2Phase(row, "idle");
 }
 
+/* =====================================================================
+   v2 "fixed footer" concept — a bar pinned to the bottom of the step page.
+   Clicking its CTA opens a confirmation modal with task details; only after
+   the user confirms does the footer run its loading -> completed states.
+   Completed shows "Return home" + an undo overflow (Figma 38544:40599).
+   ===================================================================== */
+const FFV2 = {
+  review: { step: "Step 2 - Review documents",      prompt: "All set? Mark as reviewed",   mark: "Mark as reviewed", modalTitle: "Ready to move on to sign & notarize?" },
+  sign:   { step: "Step 3 - Sign & notarize",       prompt: "Made it official? Mark as done", mark: "Mark as signed",   modalTitle: "Ready to move on to trust funding?" },
+  fund:   { step: "Step 4 - Move assets into trust", prompt: "All set? Mark as complete",   mark: "Mark as complete", modalTitle: "Done moving assets into your trust?" },
+};
+
+function ctaFooterV2(stepKey) {
+  const phase = state.done[stepKey] ? "complete" : "idle";
+  return `<div class="cta-ffv2" data-ff="${stepKey}" data-phase="${phase}">${ffInner(stepKey, phase)}</div>`;
+}
+
+function ffInner(stepKey, phase) {
+  const c = FFV2[stepKey];
+  if (phase === "complete") {
+    const date = state.completedAt[stepKey] || fmtDate();
+    return `<div class="ffv2-inner">
+      <div class="ffv2-label"><div class="ffv2-step">${c.step}</div><div class="ffv2-done">Completed ${date}</div></div>
+      <div class="ffv2-actions">
+        <button class="ffv2-home" type="button" data-ffhome="${stepKey}">Return home</button>
+        <div class="v2-menu-wrap">
+          <button class="v2-kebab" type="button" data-ffkebab aria-label="More options" aria-expanded="false" aria-haspopup="true">${icon("kebab")}</button>
+          <div class="v2-menu" role="menu" hidden><button class="v2-menu-item" type="button" role="menuitem" data-ffundo="${stepKey}">Undo</button></div>
+        </div>
+      </div>
+    </div>`;
+  }
+  const btn = phase === "loading"
+    ? `<button class="btn btn-primary is-loading" type="button" disabled><span class="fab-txt">${c.mark}</span><span class="fab-spin">${SPINNER}</span></button>`
+    : `<button class="btn btn-primary" type="button" data-ffmark="${stepKey}">${c.mark}</button>`;
+  return `<div class="ffv2-inner">
+    <div class="ffv2-label"><div class="ffv2-step">${c.step}</div><div class="ffv2-prompt">${c.prompt}</div></div>
+    <div class="ffv2-actions">${btn}</div>
+  </div>`;
+}
+
+/* Crossfade the footer contents between phases. */
+function setFfPhase(bar, phase) {
+  const stepKey = bar.getAttribute("data-ff");
+  bar.dataset.phase = phase;
+  updateV2Badge(phase === "complete");
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) { bar.innerHTML = ffInner(stepKey, phase); return; }
+  const inner = bar.querySelector(".ffv2-inner");
+  if (inner) inner.style.opacity = "0";
+  setTimeout(() => {
+    bar.innerHTML = ffInner(stepKey, phase);
+    const ni = bar.querySelector(".ffv2-inner");
+    if (ni) { ni.style.opacity = "0"; requestAnimationFrame(() => { ni.style.opacity = "1"; }); }
+  }, 150);
+}
+
+/* The footer CTA opens the modal; it does not advance until the user confirms. */
+function runFfMark(bar) {
+  if (bar.dataset.phase !== "idle") return;
+  openFfModal(bar.getAttribute("data-ff"));
+}
+
+/* Confirming in the modal closes it, then runs loading -> completed. */
+function confirmFf(stepKey) {
+  closeFfModal();
+  const bar = document.querySelector(`[data-ff="${stepKey}"]`);
+  if (!bar) return;
+  setFfPhase(bar, "loading");
+  setTimeout(() => {
+    state.completedAt[stepKey] = fmtDate();
+    state.done[stepKey] = true;
+    setFfPhase(bar, "complete");
+  }, 1150);
+}
+
+function returnFfHome(bar) {
+  state.done[bar.getAttribute("data-ff")] = true;
+  go("dashboard");
+}
+
+function undoFf(bar) {
+  const stepKey = bar.getAttribute("data-ff");
+  state.done[stepKey] = false;
+  delete state.completedAt[stepKey];
+  setFfPhase(bar, "idle");
+}
+
+/* ---------- Fixed footer confirmation modal ---------- */
+function ffModalBody(stepKey) {
+  const checks = (items) => `<ul class="ffmodal-checks">${items.map((t) => `<li>${icon("check")}<span>${t}</span></li>`).join("")}</ul>`;
+  const group = (label, items) => `<div class="ffmodal-group"><p class="ffmodal-caption">${label}</p>${checks(items)}</div>`;
+  if (stepKey === "review") {
+    return `
+      <div class="ffmodal-group">
+        <p class="ffmodal-caption">Here\u2019s what you checked for in your documents:</p>
+        ${checks(["The right people are in the right roles", "All spelling and birth dates are accurate and correct", "Your wishes are listed as you expect"])}
+      </div>
+      <p class="ffmodal-note">Note: You can make edits later as your life changes, but some edits require your new documents to be signed and notarized again.</p>`;
+  }
+  if (stepKey === "sign") {
+    return `
+      <p class="ffmodal-sub">Let\u2019s check that all of your documents received the proper level of signatures and notarization to make them legally binding.</p>
+      ${group("Documents that should be notarized:", ["Revocable Living Trust", "Certification of Trust", "Pour Over Will", "Advance Health Care Directive"])}
+      ${group("Documents that just need signatures:", ["HIPAA Authorization", "Power of attorney"])}
+      ${group("No signature needed or reference only:", ["Schedule of Assets"])}`;
+  }
+  return `
+    <p class="ffmodal-sub">This is the final step to ensure your wishes are followed. You\u2019ve completed an important step, and you and your family are better off for having completed your estate plan.</p>
+    <p class="ffmodal-sub">As your life and assets change and grow, we can still check in from time to time to ensure everything is still exactly where you need it, but for now you are all set.</p>`;
+}
+
+function openFfModal(stepKey) {
+  const main = document.querySelector(".main");
+  if (!main || main.querySelector(".ffmodal-scrim")) return;
+  const c = FFV2[stepKey];
+  const wrap = document.createElement("div");
+  wrap.className = "ffmodal-scrim";
+  wrap.setAttribute("data-ffmodal", stepKey);
+  wrap.innerHTML = `
+    <div class="ffmodal" role="dialog" aria-modal="true" aria-label="${c.modalTitle}">
+      <button class="ffmodal-close" type="button" data-ffcancel aria-label="Close">${icon("close")}</button>
+      <div class="ffmodal-main">
+        <div class="ffmodal-head">
+          <p class="ffmodal-eyebrow">${c.mark}</p>
+          <h2 class="ffmodal-title">${c.modalTitle}</h2>
+        </div>
+        ${ffModalBody(stepKey)}
+      </div>
+      <div class="ffmodal-actions">
+        <button class="btn ffmodal-cancel" type="button" data-ffcancel>Cancel</button>
+        <button class="btn btn-primary" type="button" data-ffconfirm="${stepKey}">${c.mark}</button>
+      </div>
+    </div>`;
+  main.appendChild(wrap);
+  wrap.addEventListener("click", (e) => {
+    if (e.target === wrap) return closeFfModal();
+    if (e.target.closest("[data-ffcancel]")) return closeFfModal();
+    const conf = e.target.closest("[data-ffconfirm]");
+    if (conf) return confirmFf(conf.getAttribute("data-ffconfirm"));
+  });
+  const onKey = (e) => { if (e.key === "Escape") closeFfModal(); };
+  wrap._onKey = onKey;
+  document.addEventListener("keydown", onKey);
+  requestAnimationFrame(() => wrap.classList.add("is-open"));
+}
+
+function closeFfModal() {
+  const wrap = document.querySelector(".ffmodal-scrim");
+  if (!wrap) return;
+  if (wrap._onKey) document.removeEventListener("keydown", wrap._onKey);
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) { wrap.remove(); return; }
+  wrap.classList.remove("is-open");
+  let done = false;
+  const fin = () => { if (done) return; done = true; wrap.remove(); };
+  wrap.addEventListener("transitionend", (e) => { if (e.target === wrap && e.propertyName === "opacity") fin(); });
+  setTimeout(fin, 340);
+}
+
 /* ---------- CTA concept renderers ---------- */
 function markBtn(stepKey, label) {
   return `<button class="btn btn-primary" data-advance="${stepKey}">${label}${icon("check")}</button>`;
@@ -906,6 +1067,7 @@ function ctaBottom(stepKey) {
 /* floating + footer are overlays inside .main (absolute); topcard/bottom are inline */
 function overlayCta(stepKey) {
   if (isV2Floating()) return ctaFloatingV2(stepKey);
+  if (isV2Footer()) return ctaFooterV2(stepKey);
   if (state.concept === "floating") return ctaFloating(stepKey);
   if (state.concept === "footer") return ctaFooter(stepKey);
   return "";
@@ -1112,6 +1274,14 @@ function wireScreen() {
       if (e.target.closest("[data-v2home]")) return returnV2Home(card);
       if (e.target.closest("[data-v2undo]")) return undoV2(card);
       if (e.target.closest("[data-v2kebab]")) return toggleV2Menu(card);
+    }));
+  /* Delegate on the persistent v2 fixed footer (buttons are recreated on swap) */
+  document.querySelectorAll("[data-ff]").forEach((bar) =>
+    bar.addEventListener("click", (e) => {
+      if (e.target.closest("[data-ffmark]")) return runFfMark(bar);
+      if (e.target.closest("[data-ffhome]")) return returnFfHome(bar);
+      if (e.target.closest("[data-ffundo]")) return undoFf(bar);
+      if (e.target.closest("[data-ffkebab]")) return toggleV2Menu(bar);
     }));
   /* Delegate on the persistent v2 bottom CTA section (buttons are recreated on swap) */
   document.querySelectorAll("[data-b2card]").forEach((row) =>
