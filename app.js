@@ -32,12 +32,20 @@ const ICONS = {
   id: P(`<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M14 10h4M14 13.5h4M5.2 16c.6-1.5 2-2.2 3.3-2.2S11.2 14.5 11.8 16"/>`),
   stamp: P(`<circle cx="12" cy="9" r="4.5"/><path d="M8 20h8M9.2 14l-.4 6M14.8 14l.4 6"/>`),
   kebab: P(`<circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/>`),
-  /* Trust-funding option icons */
-  optionTrust: P(`<path d="M12 3l7 2.5v6c0 4-3 6.8-7 8-4-1.2-7-4-7-8v-6z"/><path d="M9 11.5l2 2 4-4.5"/>`),
-  optionRetitle: P(`<path d="M4 8.5h12l-3.2-3.2M20 15.5H8l3.2 3.2"/>`),
-  optionIndividual: P(`<circle cx="12" cy="8" r="3.5"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>`),
 };
 function icon(name) { return ICONS[name] || ""; }
+
+/* ---------- Real library assets (IBM Carbon icons + T&W logo) ----------
+   Exported from the Figma file (file KOXQsPXaDlLphiCyTj5fEI) into assets/.
+   Fixed-color brand/semantic icons render as <img>; the T&W logo renders as
+   <img>; sidebar nav icons use a CSS mask so they still recolor via
+   currentColor for the active/hover states. */
+const IMG = (file, cls = "") => `<img class="ico${cls ? " " + cls : ""}" src="assets/icons/${file}" alt="" />`;
+const BRAND = (file, cls = "") => `<img${cls ? ` class="${cls}"` : ""} src="assets/brands/${file}" alt="Trust & Will" />`;
+function maskIcon(file, cls = "") {
+  const u = `url(assets/icons/${file})`;
+  return `<span class="mask-icon${cls ? " " + cls : ""}" style="-webkit-mask-image:${u};mask-image:${u}"></span>`;
+}
 
 /* Dual-tone spinner (track + arc), eased rotation set in CSS */
 const SPINNER = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8.5" opacity="0.3"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5"/></svg>`;
@@ -143,24 +151,24 @@ function fmtDate(d = new Date()) {
 
 /* ---------- Shell ---------- */
 const NAV = [
-  ["dashboard", "Dashboard", true],
-  ["document", "Documents", false],
-  ["meter", "Plan strength", false],
-  ["dollar", "Estate inventory", false],
-  ["users", "People", false],
-  ["upload", "Digital safe", false],
-  ["help", "Support", false],
+  ["nav-dashboard.svg", "Dashboard", true],
+  ["nav-documents.svg", "Documents", false],
+  ["nav-plan-strength.svg", "Plan strength", false],
+  ["nav-estate-inventory.svg", "Estate inventory", false],
+  ["nav-people.svg", "People", false],
+  ["nav-digital-safe.svg", "Digital safe", false],
+  ["nav-support.svg", "Support", false],
 ];
 
 function sidebar() {
   return `
   <aside class="sidebar">
-    <div class="logo">trust <span class="amp">&amp;</span> will</div>
+    ${BRAND("logo-light.svg", "brand-logo")}
     <div>
       <div class="nav-head">Your estate plan</div>
       <nav class="nav" style="margin-top:12px">
-        ${NAV.map(([ic, label, active]) => `
-          <button class="nav-item ${active ? "is-active" : ""}">${icon(ic)}<span>${label}</span></button>`).join("")}
+        ${NAV.map(([file, label, active]) => `
+          <button class="nav-item ${active ? "is-active" : ""}">${maskIcon(file, "nav-icon")}<span>${label}</span></button>`).join("")}
       </nav>
     </div>
     <div class="nav-spacer"></div>
@@ -178,7 +186,7 @@ function sidebar() {
 function topbar() {
   return `
   <header class="topbar">
-    <div class="logo">trust <span class="amp">&amp;</span> will</div>
+    ${BRAND("logo-dark.svg", "brand-logo")}
     <div class="right">
       <div class="avatar">A</div>
       <button class="menu-btn">${icon("menu")}</button>
@@ -498,98 +506,98 @@ function signPage() {
 /* Per-category option guidance, ported from the reference-hub prototype
    (version A). Content aligned to funding-guidance-by-asset-type. */
 const REAL_ESTATE_OPTIONS = [
-  { icon: "optionRetitle", title: "Record deed into trust", desc: "Your new trust will be on the deed to your home, avoiding probate.",
+  { icon: "option-retitle.svg", title: "Record deed into trust", desc: "Your new trust will be on the deed to your home, avoiding probate.",
     bullets: ["Recorded deed puts the home in the trust so transfer can skip probate and follow the plan.",
       "Revocable trust: you usually stay trustee and keep living in, selling, or refinancing the home."] },
-  { icon: "optionIndividual", title: "Leave as-is", desc: "Ownership on the deed stays as you entered it for this property.",
+  { icon: "option-individual.svg", title: "Leave as-is", desc: "Ownership on the deed stays as you entered it for this property.",
     bullets: ["If the deed includes right of survivorship, a surviving co-owner may take full title at the first death without probate on that step.",
       "No trust control in incapacity; when the last owner dies, the home may still go through probate and plan terms may not apply."] },
 ];
 const BANK_BROKERAGE_OPTIONS = [
-  { icon: "optionTrust", title: "Trust as beneficiary", desc: "The account stays in your name; at death it pays to the trust.",
+  { icon: "option-trust.svg", title: "Trust as beneficiary", desc: "The account stays in your name; at death it pays to the trust.",
     bullets: ["You keep full use of the account while you are alive\u2014only the death beneficiary changes.",
       "The balance can enter the trust so payouts follow your plan\u2019s backups, conditions, and coordination with other assets."] },
-  { icon: "optionRetitle", title: "Retitle to trust", desc: "The account is owned in the trustees\u2019 names, not only paid to the trust at death.",
+  { icon: "option-retitle.svg", title: "Retitle to trust", desc: "The account is owned in the trustees\u2019 names, not only paid to the trust at death.",
     bullets: ["A successor trustee can work with the bank or brokerage during incapacity, not only after death.",
       "Who gets the money, and on what schedule, is driven by the trust rather than a name on a bank form."] },
-  { icon: "optionIndividual", title: "Individual beneficiary", desc: "At death the account goes to a person, not the trust.",
+  { icon: "option-individual.svg", title: "Individual beneficiary", desc: "At death the account goes to a person, not the trust.",
     bullets: ["That person receives the account directly, often without tying it to the rest of your estate plan.",
       "The institution\u2019s designation controls this account even if your trust names someone else."] },
 ];
 const RETIREMENT_OPTIONS = [
-  { icon: "optionTrust", title: "Spouse primary, trust contingent", desc: "Spouse is first beneficiary; the trust inherits only if the spouse cannot.",
+  { icon: "option-trust.svg", title: "Spouse primary, trust contingent", desc: "Spouse is first beneficiary; the trust inherits only if the spouse cannot.",
     bullets: ["A surviving spouse may have rollover options that often do not apply when the trust inherits first.",
       "The trust is backup so your longer-term plan can still run."] },
-  { icon: "optionRetitle", title: "Trust primary", desc: "The trust is the first beneficiary on the plan forms.",
+  { icon: "option-retitle.svg", title: "Trust primary", desc: "The trust is the first beneficiary on the plan forms.",
     bullets: ["Update beneficiaries only; do not put the plan itself in the trust\u2019s name without professional advice.",
       "Proceeds can follow trust payout rules instead of a default lump sum to an heir."] },
-  { icon: "optionIndividual", title: "Individual beneficiaries", desc: "Plan forms name people\u2014not the trust\u2014as primary or contingent payees.",
+  { icon: "option-individual.svg", title: "Individual beneficiaries", desc: "Plan forms name people\u2014not the trust\u2014as primary or contingent payees.",
     bullets: ["This includes leaving spouse, children, or other individuals on file, including designations from when you added the plan.",
       "Proceeds follow the plan\u2019s beneficiary rules and may not match trust backup or payout terms."] },
 ];
 const LIFE_INSURANCE_OPTIONS = [
-  { icon: "optionTrust", title: "Spouse primary, trust contingent", desc: "Spouse receives the death benefit first; the trust is backup.",
+  { icon: "option-trust.svg", title: "Spouse primary, trust contingent", desc: "Spouse receives the death benefit first; the trust is backup.",
     bullets: ["Proceeds can reach your spouse quickly without probate on the policy.",
       "If your spouse cannot inherit, the trust receives the benefit under your plan\u2019s rules."] },
-  { icon: "optionRetitle", title: "Trust primary", desc: "The trust is the first payee when you die.",
+  { icon: "option-retitle.svg", title: "Trust primary", desc: "The trust is the first payee when you die.",
     bullets: ["Most members change beneficiaries only; ownership transfer is usually unnecessary.",
       "Useful when beneficiaries are minors or you want controlled payouts from the trust."] },
-  { icon: "optionIndividual", title: "Individual beneficiaries", desc: "The policy pays one or more people\u2014not the trust.",
+  { icon: "option-individual.svg", title: "Individual beneficiaries", desc: "The policy pays one or more people\u2014not the trust.",
     bullets: ["This includes spouse or other individuals left on the policy, including who was named when you added this asset.",
       "Death benefits may not be coordinated with trust payout or backup rules."] },
 ];
 const BUSINESS_OPTIONS = [
-  { icon: "optionRetitle", title: "Assign interest to trust", desc: "Your ownership interest is transferred to the trustees on company records.",
+  { icon: "option-retitle.svg", title: "Assign interest to trust", desc: "Your ownership interest is transferred to the trustees on company records.",
     bullets: ["The interest can pass under trust terms instead of default agreement or probate paths.",
       "Partner consent, stock or membership ledgers, or state notices may be required."] },
-  { icon: "optionIndividual", title: "Leave ownership as-is", desc: "Your interest stays in your name on the company books; it has not been assigned to the trust.",
+  { icon: "option-individual.svg", title: "Leave ownership as-is", desc: "Your interest stays in your name on the company books; it has not been assigned to the trust.",
     bullets: ["The trust does not hold this interest on company records, so it is not part of your funded plan today.",
       "At death, the interest may pass under the operating agreement, default company rules, or probate\u2014not the succession terms in your trust."] },
 ];
 const VEHICLE_OPTIONS = [
-  { icon: "optionRetitle", title: "Retitle to trust", desc: "State title lists your trustees as owner.",
+  { icon: "option-retitle.svg", title: "Retitle to trust", desc: "State title lists your trustees as owner.",
     bullets: ["The trust holds the vehicle on record; confirm your auto insurer allows trust ownership."] },
-  { icon: "optionTrust", title: "Transfer-on-death (TOD) registration", desc: "Where the state allows, a beneficiary on the registration takes title at death.",
+  { icon: "option-trust.svg", title: "Transfer-on-death (TOD) registration", desc: "Where the state allows, a beneficiary on the registration takes title at death.",
     bullets: ["You keep title in your name today; forms and who may be named vary by state."] },
-  { icon: "optionIndividual", title: "Leave title as-is", desc: "You have not retitled or filed TOD with the DMV; state title is unchanged.",
+  { icon: "option-individual.svg", title: "Leave title as-is", desc: "You have not retitled or filed TOD with the DMV; state title is unchanged.",
     bullets: ["The trust does not own the vehicle on record, so a successor trustee cannot use DMV records alone to manage this asset.",
       "Many members use this for daily drivers (pour-over will or state affidavit transfer), but transfer rules and timing vary by state."] },
 ];
 const PERSONAL_PROPERTY_OPTIONS = [
-  { icon: "optionRetitle", title: "Bill of Transfer", desc: "A signed list puts untitled items under the trust.",
+  { icon: "option-retitle.svg", title: "Bill of Transfer", desc: "A signed list puts untitled items under the trust.",
     bullets: ["The bill documents transfer intent where no government title office exists for the item.",
       "Use broad categories unless your trust lists specific gifts."] },
-  { icon: "optionIndividual", title: "No Bill of Transfer yet", desc: "You have not signed a bill listing this item as trust property.",
+  { icon: "option-individual.svg", title: "No Bill of Transfer yet", desc: "You have not signed a bill listing this item as trust property.",
     bullets: ["Without a bill, this item is not clearly tied to the trust in writing, even if your plan mentions personal property generally.",
       "Heirs may need extra steps to show the item was meant to pass under the trust instead of as part of the unfunded estate."] },
 ];
 
 const FUND_CATEGORIES = [
-  { slug: "real-estate", icon: "home", title: "Real estate",
+  { slug: "real-estate", icon: "icon-building.svg", title: "Real estate",
     blurb: "Homes, land, and other titled property where county records show who owns the asset. Funding usually means recording a new deed so your trustees hold title.",
     intro: "Homes, land, and other titled property where county records show who owns the asset. Funding usually means recording a new deed so your trustees hold title\u2014not changing who lives there day to day under a revocable trust.",
     options: REAL_ESTATE_OPTIONS, bundle: true },
-  { slug: "vehicles", icon: "car", title: "Vehicles",
+  { slug: "vehicles", icon: "icon-car.svg", title: "Vehicles",
     blurb: "Cars, trucks, boats, RVs, and other DMV-titled assets. Funding goes through the state motor vehicle agency, not the county recorder.",
     intro: "Cars, trucks, boats, RVs, and other DMV-titled assets\u2014not Bill of Transfer personal property. Funding goes through the state motor vehicle agency (title state), not the county recorder.",
     options: VEHICLE_OPTIONS, bundle: false },
-  { slug: "bank-accounts", icon: "finance", title: "Bank accounts",
+  { slug: "bank-accounts", icon: "icon-finance.svg", title: "Bank accounts",
     blurb: "Checking, savings, and taxable investment accounts that are not retirement plans. Fund with beneficiary forms and/or changing who owns the account.",
     intro: "Checking, savings, and taxable investment accounts that are not retirement plans. These institutions let you fund a trust with beneficiary forms and/or changing who owns the account.",
     options: BANK_BROKERAGE_OPTIONS, bundle: false },
-  { slug: "retirement", icon: "finance", title: "Retirement & tax-advantaged accounts",
+  { slug: "retirement", icon: "icon-finance.svg", title: "Retirement & tax-advantaged accounts",
     blurb: "401(k), IRA, 403(b), HSA, 529, and similar plans. Fund with beneficiary designations on the plan\u2019s forms \u2014 not by retitling into the trust.",
     intro: "401(k), IRA, 403(b), HSA, 529, and similar tax-advantaged plans. Fund with beneficiary designations on the plan\u2019s forms\u2014not by retitling the plan into the trust\u2019s name (often discouraged for tax reasons).",
     options: RETIREMENT_OPTIONS, bundle: false },
-  { slug: "life-insurance", icon: "umbrella", title: "Life insurance",
+  { slug: "life-insurance", icon: "icon-diamond.svg", title: "Life insurance",
     blurb: "Term and permanent policies where death benefit proceeds matter for your plan. Usually funded by beneficiary designation.",
     intro: "Term and permanent policies where death benefit proceeds matter for your plan. Usually funded by beneficiary designation, not transferring policy ownership to the trust.",
     options: LIFE_INSURANCE_OPTIONS, bundle: false },
-  { slug: "business-interests", icon: "building", title: "Business interests",
+  { slug: "business-interests", icon: "icon-building.svg", title: "Business interests",
     blurb: "Ownership in an LLC, partnership, or corporation \u2014 membership shares, stock, or similar interests on the company\u2019s books.",
     intro: "Ownership in an LLC, partnership, or corporation\u2014membership shares, stock, or similar interests on the company\u2019s books. Sole proprietorships have no entity share to assign; fund business equipment and assets via personal property (Bill of Transfer).",
     options: BUSINESS_OPTIONS, bundle: false },
-  { slug: "personal-property", icon: "building", title: "Personal property",
+  { slug: "personal-property", icon: "icon-diamond.svg", title: "Personal property",
     blurb: "Furniture, jewelry, collectibles, and other items without deeds or titles. Funding is documenting intent that they are trust property.",
     intro: "Furniture, jewelry, collectibles, household goods, and other items without deeds or titles. Funding is documenting intent that they are trust property, not retitling.",
     options: PERSONAL_PROPERTY_OPTIONS, bundle: false },
@@ -599,7 +607,7 @@ const FUND_CATEGORIES = [
 function assetRows() {
   return FUND_CATEGORIES.map((c) =>
     `<button class="asset-row" type="button" data-fundcat="${c.slug}">
-      <div class="asset-icon">${icon(c.icon)}</div>
+      <div class="asset-icon">${IMG(c.icon)}</div>
       <div class="grow"><div class="title">${c.title}</div><div class="sub">${c.blurb}</div></div>
       ${icon("chevronRight")}
     </button>`).join("");
@@ -636,7 +644,7 @@ function fundOptions(options) {
     const bullets = opt.bullets.map((b) => `<li>${b}</li>`).join("");
     return `<div class="option${last}">
       <div class="option__left">
-        <span class="option__icon">${icon(opt.icon)}</span>
+        <span class="option__icon">${IMG(opt.icon)}</span>
         <div class="option__copy">
           <div class="option__title">${opt.title}</div>
           <div class="option__desc">${opt.desc}</div>
@@ -650,7 +658,7 @@ function fundOptions(options) {
 function fundBundleUpsell() {
   return `<div class="bundle-upsell">
     <div class="bundle-upsell__text">
-      <p class="bundle-upsell__headline">Deed transfer with <span class="bundle-upsell__brand">bundle</span></p>
+      <p class="bundle-upsell__headline">Deed transfer with ${BRAND("brand-bundle.png", "bundle-upsell__brand")}</p>
       <p>Make the process easier with a hands-off experience.</p>
     </div>
     <button class="btn-learn" type="button">Learn more</button>

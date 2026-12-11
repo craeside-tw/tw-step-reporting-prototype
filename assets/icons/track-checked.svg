@@ -1,0 +1,8 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="radio | selected | default">
+<circle id="outer circle" cx="12" cy="12" r="11" fill="#2A76BF" stroke-width="2" stroke="#2A76BF"/>
+<g id="Checkmark">
+<path id="Vector" d="M10.125 17L4.5 11.375L5.38375 10.4913L10.125 15.2319L18.6163 6.74125L19.5 7.625L10.125 17Z" fill="white"/>
+</g>
+</g>
+</svg>
