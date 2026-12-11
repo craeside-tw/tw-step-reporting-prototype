@@ -771,9 +771,9 @@ function undoB2(row) {
    Completed shows "Return home" + an undo overflow (Figma 38544:40599).
    ===================================================================== */
 const FFV2 = {
-  review: { step: "Step 2 - Review documents",      prompt: "All set? Mark as reviewed",   mark: "Mark as reviewed", modalTitle: "Ready to move on to sign & notarize?" },
-  sign:   { step: "Step 3 - Sign & notarize",       prompt: "Made it official? Mark as done", mark: "Mark as signed",   modalTitle: "Ready to move on to trust funding?" },
-  fund:   { step: "Step 4 - Move assets into trust", prompt: "All set? Mark as complete",   mark: "Mark as complete", modalTitle: "Done moving assets into your trust?" },
+  review: { step: "Step 2 - Review documents", prompt: "All set? Mark as reviewed",      mark: "Mark as reviewed", modalTitle: "Ready to move on to sign & notarize?" },
+  sign:   { step: "Step 3 - Sign & notarize",  prompt: "Made it official? Mark as done",  mark: "Mark as signed",   modalTitle: "Ready to move on to trust funding?" },
+  fund:   { step: "Step 4 - Trust funding", stepDone: "Step 4 - Move assets into your trust", prompt: "Everything settled? Mark as complete", mark: "Mark as complete", modalTitle: "Done moving assets into your trust?" },
 };
 
 function ctaFooterV2(stepKey) {
@@ -786,7 +786,7 @@ function ffInner(stepKey, phase) {
   if (phase === "complete") {
     const date = state.completedAt[stepKey] || fmtDate();
     return `<div class="ffv2-inner">
-      <div class="ffv2-label"><div class="ffv2-step">${c.step}</div><div class="ffv2-done">Completed ${date}</div></div>
+      <div class="ffv2-label"><div class="ffv2-step">${c.stepDone || c.step}</div><div class="ffv2-done">Completed ${date}</div></div>
       <div class="ffv2-actions">
         <button class="ffv2-home" type="button" data-ffhome="${stepKey}">Return home</button>
         <div class="v2-menu-wrap">
