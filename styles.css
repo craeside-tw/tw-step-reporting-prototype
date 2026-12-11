@@ -417,7 +417,8 @@ p { margin: 0; }
 .step-block { display: flex; gap: 24px; padding: 16px 16px 24px; border-bottom: 1px solid var(--accent-2); }
 .step-block:last-child { border-bottom: 0; }
 .step-main { flex: 1; min-width: 0; }
-.step-head { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.step-head { display: flex; align-items: center; gap: 16px; margin-bottom: 0; }
+.step-head h3 { margin: 0; }
 .step-marker { width: 32px; height: 32px; border-radius: 16px; background: var(--eggplant-50); color: #fff;
   display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; flex-shrink: 0; }
 .step-body { padding-left: 48px; display: flex; flex-direction: column; gap: 16px; }
@@ -598,7 +599,6 @@ p { margin: 0; }
    .step-head / .step-body so the marker, title and description line up exactly
    like the other numbered sections; the button sits centered on the right. */
 .cta-step { align-items: center; padding-right: 24px; }
-.cta-step .step-head { margin-bottom: 16px; }
 .cta-step-action { display: flex; align-items: center; gap: 8px; flex-shrink: 0; transition: opacity .15s ease; }
 .device.is-mobile .cta-step { align-items: stretch; padding-right: 16px; }
 .device.is-mobile .cta-step-action { margin-top: 12px; }
