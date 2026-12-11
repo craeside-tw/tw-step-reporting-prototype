@@ -97,7 +97,7 @@ const CTA = {
 /* version: "v1" = the original four concepts; "v2" = the next batch built on v1.
    Only the floating concept has a v2 design so far; other concepts fall back to v1. */
 const state = {
-  concept: "floating", view: "desktop", screen: "dashboard", version: "v1",
+  concept: "floating", view: "desktop", screen: "dashboard", version: "v2",
   done: { review: false, sign: false, fund: false }, /* v2 per-step completion */
   completedAt: {}, /* v2 completion dates, M/D/YY */
 };
@@ -125,6 +125,8 @@ const V2_HERO = {
 
 /* Concepts that have a v2 design; others fall back to v1 even in v2. */
 const V2_CONCEPTS = ["floating", "bottom"];
+/* Concepts not yet available in v2 — hidden from the controls (footer v2 design in progress) */
+const V2_HIDDEN_CONCEPTS = ["topcard", "footer"];
 function isV2() { return state.version === "v2" && V2_CONCEPTS.includes(state.concept); }
 function isV2Floating() { return isV2() && state.concept === "floating"; }
 function isV2Bottom() { return isV2() && state.concept === "bottom"; }
@@ -1158,11 +1160,12 @@ function reset() {
 function syncBanner() {
   const versionSel = document.getElementById("version-select");
   if (versionSel) versionSel.value = state.version;
-  /* Top card is a v1-only concept; hide it in v2 */
+  /* Top card and Fixed footer are hidden in v2 for now (footer v2 design is in progress) */
   document.querySelectorAll("[data-concept]").forEach((b) => {
-    const unavailable = state.version === "v2" && b.getAttribute("data-concept") === "topcard";
+    const concept = b.getAttribute("data-concept");
+    const unavailable = state.version === "v2" && V2_HIDDEN_CONCEPTS.includes(concept);
     b.hidden = unavailable;
-    b.setAttribute("aria-pressed", b.getAttribute("data-concept") === state.concept);
+    b.setAttribute("aria-pressed", concept === state.concept);
   });
   document.querySelectorAll("[data-view]").forEach((b) =>
     b.setAttribute("aria-pressed", b.getAttribute("data-view") === state.view));
@@ -1178,7 +1181,7 @@ function wireBanner() {
     versionSel.value = state.version;
     versionSel.addEventListener("change", () => {
       state.version = versionSel.value;
-      if (state.version === "v2" && state.concept === "topcard") state.concept = "floating";
+      if (state.version === "v2" && V2_HIDDEN_CONCEPTS.includes(state.concept)) state.concept = "floating";
       render();
     });
   }
