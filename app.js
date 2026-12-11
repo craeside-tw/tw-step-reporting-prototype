@@ -613,57 +613,143 @@ function fundPageV2b() {
   </div>`;
 }
 
-/* The final numbered section: a prompt plus the state-machine CTA button */
+/* The final numbered section: a prompt + state-machine button that, once marked,
+   morphs in place into a green "Marked as …" confirmation bar (Return home + undo). */
 function ctaStepBottom(stepKey, n) {
   const phase = state.done[stepKey] ? "complete" : "idle";
-  const c = V2B_CTA[stepKey];
+  const done = phase === "complete";
   return `
-      <div class="step-block cta-step" data-b2card="${stepKey}" data-phase="${phase}">
-        <div class="step-main">
-          <div class="step-head"><div class="step-marker">${n}</div><h3 class="t-title-md">${c.title}</h3></div>
-          <div class="step-body"><p class="lead body-md">${c.desc}</p></div>
+      <div class="step-block cta-step${done ? " is-done" : ""}" data-b2card="${stepKey}" data-n="${n}" data-phase="${phase}">${b2Body(stepKey, n, phase)}</div>`;
+}
+
+/* Inner contents for a given phase. Idle/loading = numbered prompt + button;
+   complete = the green confirmation bar. */
+function b2Body(stepKey, n, phase) {
+  const c = V2B_CTA[stepKey];
+  if (phase === "complete") {
+    const date = state.completedAt[stepKey] || fmtDate();
+    const label = c.mark.replace(/^Mark as/, "Marked as");
+    return `
+      <div class="b2-done-main">
+        <div class="b2-done-head">
+          <div class="step-marker is-success">${icon("check")}</div>
+          <h3 class="t-title-md">${label} ${date}</h3>
         </div>
-        <div class="cta-step-action">${b2Inner(stepKey, phase)}</div>
+      </div>
+      <div class="b2-done-actions">
+        <button class="b2-home" type="button" data-b2home="${stepKey}">Return home</button>
+        <div class="v2-menu-wrap">
+          <button class="v2-kebab" type="button" data-b2kebab aria-label="More options" aria-expanded="false" aria-haspopup="true">${icon("kebab")}</button>
+          <div class="v2-menu" role="menu" hidden><button class="v2-menu-item" type="button" role="menuitem" data-b2undo="${stepKey}">Undo</button></div>
+        </div>
       </div>`;
+  }
+  return `
+      <div class="step-main">
+        <div class="step-head"><div class="step-marker">${n}</div><h3 class="t-title-md">${c.title}</h3></div>
+        <div class="step-body"><p class="lead body-md">${c.desc}</p></div>
+      </div>
+      <div class="cta-step-action">${b2Inner(stepKey, phase)}</div>`;
 }
 
 function b2Inner(stepKey, phase) {
   const c = V2B_CTA[stepKey];
-  if (phase === "complete") {
-    return `
-      <button class="btn btn-primary" type="button" data-b2home="${stepKey}">Back to dashboard</button>
-      <div class="v2-menu-wrap">
-        <button class="v2-kebab" type="button" data-b2kebab aria-label="More options" aria-expanded="false" aria-haspopup="true">${icon("kebab")}</button>
-        <div class="v2-menu" role="menu" hidden><button class="v2-menu-item" type="button" role="menuitem" data-b2undo="${stepKey}">Undo</button></div>
-      </div>`;
-  }
   if (phase === "loading") {
     return `<button class="btn btn-primary is-loading" type="button" disabled><span class="fab-txt">${c.mark}</span><span class="fab-spin">${SPINNER}</span></button>`;
   }
   return `<button class="btn btn-primary" type="button" data-b2mark="${stepKey}">${c.mark}${icon("check")}</button>`;
 }
 
-/* idle -> loading -> complete; the button then reads "Back to dashboard" + undo */
+/* idle -> loading (spinner on the button) -> complete (green bar) */
 function runB2Mark(row) {
   if (row.dataset.phase !== "idle") return;
   const stepKey = row.getAttribute("data-b2card");
   setB2Phase(row, "loading");
-  setTimeout(() => { state.completedAt[stepKey] = fmtDate(); setB2Phase(row, "complete"); }, 1150);
+  setTimeout(() => {
+    state.completedAt[stepKey] = fmtDate();
+    state.done[stepKey] = true;
+    setB2Phase(row, "complete");
+  }, 1150);
 }
 
 function setB2Phase(row, phase) {
   const stepKey = row.getAttribute("data-b2card");
-  row.dataset.phase = phase;
-  if (phase === "complete") updateV2Badge(true);
-  if (phase === "idle") updateV2Badge(false);
-  const action = row.querySelector(".cta-step-action");
+  const n = +row.getAttribute("data-n");
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduce || state.view === "mobile") { action.innerHTML = b2Inner(stepKey, phase); return; }
-  action.style.opacity = "0";
-  setTimeout(() => { action.innerHTML = b2Inner(stepKey, phase); action.style.opacity = "1"; }, 140);
+  const noAnim = reduce || state.view === "mobile";
+
+  /* loading keeps the prompt layout and only crossfades the button -> spinner */
+  if (phase === "loading") {
+    row.dataset.phase = "loading";
+    const action = row.querySelector(".cta-step-action");
+    if (!action) { row.innerHTML = b2Body(stepKey, n, "loading"); return; }
+    if (noAnim) { action.innerHTML = b2Inner(stepKey, "loading"); return; }
+    action.style.opacity = "0";
+    setTimeout(() => { action.innerHTML = b2Inner(stepKey, "loading"); action.style.opacity = "1"; }, 140);
+    return;
+  }
+
+  /* complete / idle swap the whole block, with a height morph + staggered fade */
+  updateV2Badge(phase === "complete");
+  if (noAnim) {
+    row.dataset.phase = phase;
+    row.classList.toggle("is-done", phase === "complete");
+    row.innerHTML = b2Body(stepKey, n, phase);
+    return;
+  }
+
+  const prevH = row.getBoundingClientRect().height;
+  row.dataset.phase = phase;
+  row.classList.toggle("is-done", phase === "complete");
+  row.innerHTML = b2Body(stepKey, n, phase);
+  const newH = row.getBoundingClientRect().height;
+
+  row.style.overflow = "hidden";
+  row.style.height = prevH + "px";
+  void row.offsetHeight;
+  row.style.transition = "height .46s cubic-bezier(.2,0,0,1), background-color .4s ease, border-color .4s ease";
+  row.style.height = newH + "px";
+
+  const kids = [...row.children];
+  kids.forEach((k) => { k.style.opacity = "0"; k.style.transform = "translateY(8px)"; });
+  requestAnimationFrame(() => {
+    kids.forEach((k, i) => {
+      const d = 0.08 + i * 0.06;
+      k.style.transition = `opacity .34s ease ${d}s, transform .42s cubic-bezier(.2,0,0,1) ${d}s`;
+      k.style.opacity = "1";
+      k.style.transform = "none";
+    });
+  });
+
+  /* give the success check a springy pop */
+  const marker = row.querySelector(".step-marker.is-success");
+  if (marker) {
+    marker.style.opacity = "0";
+    marker.style.transform = "scale(.3)";
+    requestAnimationFrame(() => {
+      marker.style.transition = "transform .55s cubic-bezier(.34,1.56,.64,1) .1s, opacity .3s ease .1s";
+      marker.style.opacity = "1";
+      marker.style.transform = "scale(1)";
+    });
+  }
+
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    row.style.height = "";
+    row.style.overflow = "";
+    row.style.transition = "";
+    kids.forEach((k) => { k.style.transition = ""; k.style.transform = ""; k.style.opacity = ""; });
+    if (marker) { marker.style.transition = ""; marker.style.transform = ""; marker.style.opacity = ""; }
+    row.removeEventListener("transitionend", onEnd);
+  };
+  const onEnd = (e) => { if (e.target === row && e.propertyName === "height") cleanup(); };
+  row.addEventListener("transitionend", onEnd);
+  setTimeout(cleanup, 800);
 }
 
-/* "Back to dashboard" commits the step; undo resets it to in progress */
+/* "Return home" sends the user to the dashboard; undo reverts to in progress */
 function returnB2Home(row) {
   state.done[row.getAttribute("data-b2card")] = true;
   go("dashboard");

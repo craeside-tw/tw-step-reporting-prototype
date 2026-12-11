@@ -604,6 +604,36 @@ p { margin: 0; }
 .device.is-mobile .cta-step-action { margin-top: 12px; }
 .device.is-mobile .cta-step-action .btn-primary { flex: 1; }
 
+/* Completed state: the CTA section morphs into a green confirmation bar. */
+.cta-step.is-done {
+  align-items: center;
+  gap: 24px;
+  padding: 0 24px 0 0;
+  border: 1px solid #cee9cd;
+  border-radius: 12px;
+  background: #eaf6ea;
+}
+.cta-step.is-done .b2-done-main {
+  flex: 1; min-width: 0;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 16px;
+}
+.cta-step.is-done .b2-done-head { display: flex; align-items: center; gap: 16px; }
+.cta-step.is-done .b2-done-head h3 { margin: 0; }
+.step-marker.is-success { background: #cee9cd; color: #1f7a3d; }
+.step-marker.is-success svg { width: 20px; height: 20px; display: block; stroke-width: 2.2; }
+.b2-done-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.b2-home {
+  border: 0; background: transparent; cursor: pointer;
+  font-family: var(--font-body); font-weight: 600; font-size: 14px; line-height: 20px;
+  color: var(--near-black); padding: 6px 16px; border-radius: 999px;
+  transition: background .15s ease;
+}
+.b2-home:hover { background: rgba(31,122,61,0.1); }
+.device.is-mobile .cta-step.is-done { align-items: flex-start; flex-direction: column; gap: 4px; padding: 16px; }
+.device.is-mobile .cta-step.is-done .b2-done-main { padding: 0; }
+.device.is-mobile .b2-done-actions { align-self: stretch; justify-content: space-between; margin-top: 4px; }
+
 .cta-v2 {
   position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
   width: min(486px, calc(100% - 64px));
