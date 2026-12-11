@@ -208,7 +208,8 @@ p { margin: 0; }
   padding: 28px 16px 16px;
   color: var(--midnight-95);
 }
-.brand-logo { height: 21px; width: auto; display: block; margin-left: 4px; }
+.brand-logo { height: 21px; width: auto; display: block; margin-left: 4px;
+  align-self: flex-start; flex-shrink: 0; }
 /* CSS-masked icon: recolors via currentColor (sidebar active/hover) */
 .mask-icon { display: inline-block; background-color: currentColor;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
