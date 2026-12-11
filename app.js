@@ -32,6 +32,10 @@ const ICONS = {
   id: P(`<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M14 10h4M14 13.5h4M5.2 16c.6-1.5 2-2.2 3.3-2.2S11.2 14.5 11.8 16"/>`),
   stamp: P(`<circle cx="12" cy="9" r="4.5"/><path d="M8 20h8M9.2 14l-.4 6M14.8 14l.4 6"/>`),
   kebab: P(`<circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/>`),
+  /* Trust-funding option icons */
+  optionTrust: P(`<path d="M12 3l7 2.5v6c0 4-3 6.8-7 8-4-1.2-7-4-7-8v-6z"/><path d="M9 11.5l2 2 4-4.5"/>`),
+  optionRetitle: P(`<path d="M4 8.5h12l-3.2-3.2M20 15.5H8l3.2 3.2"/>`),
+  optionIndividual: P(`<circle cx="12" cy="8" r="3.5"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>`),
 };
 function icon(name) { return ICONS[name] || ""; }
 
@@ -100,6 +104,7 @@ const state = {
   concept: "floating", view: "desktop", screen: "dashboard", version: "v2",
   done: { review: false, sign: false, fund: false }, /* v2 per-step completion */
   completedAt: {}, /* v2 completion dates, M/D/YY */
+  fundCategory: null, /* when set on the fund step, show that asset's detail page */
 };
 
 /* ---------- v2 floating card (Figma node 38544:40353) ----------
@@ -490,15 +495,115 @@ function signPage() {
 }
 
 /* ---------- Fund page ---------- */
-const ASSETS = [
-  ["home", "Real estate", "Homes, land, and other titled property where county records show who owns the asset. Funding usually means recording a new deed so your trustees hold title."],
-  ["car", "Vehicles", "Cars, trucks, boats, RVs, and other DMV-titled assets. Funding goes through the state motor vehicle agency, not the county recorder."],
-  ["finance", "Bank accounts", "Checking, savings, and taxable investment accounts that are not retirement plans. Fund with beneficiary forms and/or changing who owns the account."],
-  ["finance", "Retirement & tax-advantaged accounts", "401(k), IRA, 403(b), HSA, 529, and similar plans. Fund with beneficiary designations on the plan\u2019s forms \u2014 not by retitling into the trust."],
-  ["umbrella", "Life insurance", "Term and permanent policies where death benefit proceeds matter for your plan. Usually funded by beneficiary designation."],
-  ["building", "Business interests", "Ownership in an LLC, partnership, or corporation \u2014 membership shares, stock, or similar interests on the company\u2019s books."],
-  ["building", "Personal property", "Furniture, jewelry, collectibles, and other items without deeds or titles. Funding is documenting intent that they are trust property."],
+/* Per-category option guidance, ported from the reference-hub prototype
+   (version A). Content aligned to funding-guidance-by-asset-type. */
+const REAL_ESTATE_OPTIONS = [
+  { icon: "optionRetitle", title: "Record deed into trust", desc: "Your new trust will be on the deed to your home, avoiding probate.",
+    bullets: ["Recorded deed puts the home in the trust so transfer can skip probate and follow the plan.",
+      "Revocable trust: you usually stay trustee and keep living in, selling, or refinancing the home."] },
+  { icon: "optionIndividual", title: "Leave as-is", desc: "Ownership on the deed stays as you entered it for this property.",
+    bullets: ["If the deed includes right of survivorship, a surviving co-owner may take full title at the first death without probate on that step.",
+      "No trust control in incapacity; when the last owner dies, the home may still go through probate and plan terms may not apply."] },
 ];
+const BANK_BROKERAGE_OPTIONS = [
+  { icon: "optionTrust", title: "Trust as beneficiary", desc: "The account stays in your name; at death it pays to the trust.",
+    bullets: ["You keep full use of the account while you are alive\u2014only the death beneficiary changes.",
+      "The balance can enter the trust so payouts follow your plan\u2019s backups, conditions, and coordination with other assets."] },
+  { icon: "optionRetitle", title: "Retitle to trust", desc: "The account is owned in the trustees\u2019 names, not only paid to the trust at death.",
+    bullets: ["A successor trustee can work with the bank or brokerage during incapacity, not only after death.",
+      "Who gets the money, and on what schedule, is driven by the trust rather than a name on a bank form."] },
+  { icon: "optionIndividual", title: "Individual beneficiary", desc: "At death the account goes to a person, not the trust.",
+    bullets: ["That person receives the account directly, often without tying it to the rest of your estate plan.",
+      "The institution\u2019s designation controls this account even if your trust names someone else."] },
+];
+const RETIREMENT_OPTIONS = [
+  { icon: "optionTrust", title: "Spouse primary, trust contingent", desc: "Spouse is first beneficiary; the trust inherits only if the spouse cannot.",
+    bullets: ["A surviving spouse may have rollover options that often do not apply when the trust inherits first.",
+      "The trust is backup so your longer-term plan can still run."] },
+  { icon: "optionRetitle", title: "Trust primary", desc: "The trust is the first beneficiary on the plan forms.",
+    bullets: ["Update beneficiaries only; do not put the plan itself in the trust\u2019s name without professional advice.",
+      "Proceeds can follow trust payout rules instead of a default lump sum to an heir."] },
+  { icon: "optionIndividual", title: "Individual beneficiaries", desc: "Plan forms name people\u2014not the trust\u2014as primary or contingent payees.",
+    bullets: ["This includes leaving spouse, children, or other individuals on file, including designations from when you added the plan.",
+      "Proceeds follow the plan\u2019s beneficiary rules and may not match trust backup or payout terms."] },
+];
+const LIFE_INSURANCE_OPTIONS = [
+  { icon: "optionTrust", title: "Spouse primary, trust contingent", desc: "Spouse receives the death benefit first; the trust is backup.",
+    bullets: ["Proceeds can reach your spouse quickly without probate on the policy.",
+      "If your spouse cannot inherit, the trust receives the benefit under your plan\u2019s rules."] },
+  { icon: "optionRetitle", title: "Trust primary", desc: "The trust is the first payee when you die.",
+    bullets: ["Most members change beneficiaries only; ownership transfer is usually unnecessary.",
+      "Useful when beneficiaries are minors or you want controlled payouts from the trust."] },
+  { icon: "optionIndividual", title: "Individual beneficiaries", desc: "The policy pays one or more people\u2014not the trust.",
+    bullets: ["This includes spouse or other individuals left on the policy, including who was named when you added this asset.",
+      "Death benefits may not be coordinated with trust payout or backup rules."] },
+];
+const BUSINESS_OPTIONS = [
+  { icon: "optionRetitle", title: "Assign interest to trust", desc: "Your ownership interest is transferred to the trustees on company records.",
+    bullets: ["The interest can pass under trust terms instead of default agreement or probate paths.",
+      "Partner consent, stock or membership ledgers, or state notices may be required."] },
+  { icon: "optionIndividual", title: "Leave ownership as-is", desc: "Your interest stays in your name on the company books; it has not been assigned to the trust.",
+    bullets: ["The trust does not hold this interest on company records, so it is not part of your funded plan today.",
+      "At death, the interest may pass under the operating agreement, default company rules, or probate\u2014not the succession terms in your trust."] },
+];
+const VEHICLE_OPTIONS = [
+  { icon: "optionRetitle", title: "Retitle to trust", desc: "State title lists your trustees as owner.",
+    bullets: ["The trust holds the vehicle on record; confirm your auto insurer allows trust ownership."] },
+  { icon: "optionTrust", title: "Transfer-on-death (TOD) registration", desc: "Where the state allows, a beneficiary on the registration takes title at death.",
+    bullets: ["You keep title in your name today; forms and who may be named vary by state."] },
+  { icon: "optionIndividual", title: "Leave title as-is", desc: "You have not retitled or filed TOD with the DMV; state title is unchanged.",
+    bullets: ["The trust does not own the vehicle on record, so a successor trustee cannot use DMV records alone to manage this asset.",
+      "Many members use this for daily drivers (pour-over will or state affidavit transfer), but transfer rules and timing vary by state."] },
+];
+const PERSONAL_PROPERTY_OPTIONS = [
+  { icon: "optionRetitle", title: "Bill of Transfer", desc: "A signed list puts untitled items under the trust.",
+    bullets: ["The bill documents transfer intent where no government title office exists for the item.",
+      "Use broad categories unless your trust lists specific gifts."] },
+  { icon: "optionIndividual", title: "No Bill of Transfer yet", desc: "You have not signed a bill listing this item as trust property.",
+    bullets: ["Without a bill, this item is not clearly tied to the trust in writing, even if your plan mentions personal property generally.",
+      "Heirs may need extra steps to show the item was meant to pass under the trust instead of as part of the unfunded estate."] },
+];
+
+const FUND_CATEGORIES = [
+  { slug: "real-estate", icon: "home", title: "Real estate",
+    blurb: "Homes, land, and other titled property where county records show who owns the asset. Funding usually means recording a new deed so your trustees hold title.",
+    intro: "Homes, land, and other titled property where county records show who owns the asset. Funding usually means recording a new deed so your trustees hold title\u2014not changing who lives there day to day under a revocable trust.",
+    options: REAL_ESTATE_OPTIONS, bundle: true },
+  { slug: "vehicles", icon: "car", title: "Vehicles",
+    blurb: "Cars, trucks, boats, RVs, and other DMV-titled assets. Funding goes through the state motor vehicle agency, not the county recorder.",
+    intro: "Cars, trucks, boats, RVs, and other DMV-titled assets\u2014not Bill of Transfer personal property. Funding goes through the state motor vehicle agency (title state), not the county recorder.",
+    options: VEHICLE_OPTIONS, bundle: false },
+  { slug: "bank-accounts", icon: "finance", title: "Bank accounts",
+    blurb: "Checking, savings, and taxable investment accounts that are not retirement plans. Fund with beneficiary forms and/or changing who owns the account.",
+    intro: "Checking, savings, and taxable investment accounts that are not retirement plans. These institutions let you fund a trust with beneficiary forms and/or changing who owns the account.",
+    options: BANK_BROKERAGE_OPTIONS, bundle: false },
+  { slug: "retirement", icon: "finance", title: "Retirement & tax-advantaged accounts",
+    blurb: "401(k), IRA, 403(b), HSA, 529, and similar plans. Fund with beneficiary designations on the plan\u2019s forms \u2014 not by retitling into the trust.",
+    intro: "401(k), IRA, 403(b), HSA, 529, and similar tax-advantaged plans. Fund with beneficiary designations on the plan\u2019s forms\u2014not by retitling the plan into the trust\u2019s name (often discouraged for tax reasons).",
+    options: RETIREMENT_OPTIONS, bundle: false },
+  { slug: "life-insurance", icon: "umbrella", title: "Life insurance",
+    blurb: "Term and permanent policies where death benefit proceeds matter for your plan. Usually funded by beneficiary designation.",
+    intro: "Term and permanent policies where death benefit proceeds matter for your plan. Usually funded by beneficiary designation, not transferring policy ownership to the trust.",
+    options: LIFE_INSURANCE_OPTIONS, bundle: false },
+  { slug: "business-interests", icon: "building", title: "Business interests",
+    blurb: "Ownership in an LLC, partnership, or corporation \u2014 membership shares, stock, or similar interests on the company\u2019s books.",
+    intro: "Ownership in an LLC, partnership, or corporation\u2014membership shares, stock, or similar interests on the company\u2019s books. Sole proprietorships have no entity share to assign; fund business equipment and assets via personal property (Bill of Transfer).",
+    options: BUSINESS_OPTIONS, bundle: false },
+  { slug: "personal-property", icon: "building", title: "Personal property",
+    blurb: "Furniture, jewelry, collectibles, and other items without deeds or titles. Funding is documenting intent that they are trust property.",
+    intro: "Furniture, jewelry, collectibles, household goods, and other items without deeds or titles. Funding is documenting intent that they are trust property, not retitling.",
+    options: PERSONAL_PROPERTY_OPTIONS, bundle: false },
+];
+
+/* Clickable asset rows -> per-category detail page */
+function assetRows() {
+  return FUND_CATEGORIES.map((c) =>
+    `<button class="asset-row" type="button" data-fundcat="${c.slug}">
+      <div class="asset-icon">${icon(c.icon)}</div>
+      <div class="grow"><div class="title">${c.title}</div><div class="sub">${c.blurb}</div></div>
+      ${icon("chevronRight")}
+    </button>`).join("");
+}
 
 function fundPage() {
   return `
@@ -518,9 +623,64 @@ function fundPage() {
       </div>
     </div>
     <div class="section asset-rows">
-      ${ASSETS.map(([ic, t, s]) => `<div class="asset-row"><div class="asset-icon">${icon(ic)}</div><div class="grow"><div class="title">${t}</div><div class="sub">${s}</div></div>${icon("chevronRight")}</div>`).join("")}
+      ${assetRows()}
     </div>
     ${state.concept === "bottom" ? ctaBottom("fund") : ""}
+  </div>`;
+}
+
+/* ---------- Fund category detail page (ported reference-hub guidance) ---------- */
+function fundOptions(options) {
+  return options.map((opt, i) => {
+    const last = i === options.length - 1 ? " option--last" : "";
+    const bullets = opt.bullets.map((b) => `<li>${b}</li>`).join("");
+    return `<div class="option${last}">
+      <div class="option__left">
+        <span class="option__icon">${icon(opt.icon)}</span>
+        <div class="option__copy">
+          <div class="option__title">${opt.title}</div>
+          <div class="option__desc">${opt.desc}</div>
+        </div>
+      </div>
+      <ul class="option__bullets">${bullets}</ul>
+    </div>`;
+  }).join("");
+}
+
+function fundBundleUpsell() {
+  return `<div class="bundle-upsell">
+    <div class="bundle-upsell__text">
+      <p class="bundle-upsell__headline">Deed transfer with <span class="bundle-upsell__brand">bundle</span></p>
+      <p>Make the process easier with a hands-off experience.</p>
+    </div>
+    <button class="btn-learn" type="button">Learn more</button>
+  </div>`;
+}
+
+function fundDetailPage(slug) {
+  const cat = FUND_CATEGORIES.find((c) => c.slug === slug) || FUND_CATEGORIES[0];
+  const header = isV2()
+    ? `<div class="step-top">
+        <button class="back-link" data-fundback>${icon("back")}<span>Back to trust funding</span></button>
+        <div class="search-pill">${icon("sparkle")}<span>How can I help today?</span></div>
+      </div>`
+    : `<button class="back-link" data-fundback>${icon("back")}<span>Back to trust funding</span></button>`;
+  return `
+  <div class="main-inner">
+    ${header}
+    <div class="page-title-row">
+      <div class="grow">
+        <h1 class="t-title-pg">${cat.title}</h1>
+        <p class="page-subtitle body-md">${cat.intro}</p>
+      </div>
+    </div>
+    <div class="section">
+      <div class="guidance-card">
+        <h2 class="guidance-card__title t-title-sm">What are my options?</h2>
+        <div class="guidance-card__options">${fundOptions(cat.options)}</div>
+        ${cat.bundle ? fundBundleUpsell() : ""}
+      </div>
+    </div>
   </div>`;
 }
 
@@ -606,7 +766,7 @@ function fundPageV2b() {
               ${chipAI("How do I move my account into my trust?")}
             </div>
             <div class="asset-rows">
-              ${ASSETS.map(([ic, t, s]) => `<div class="asset-row"><div class="asset-icon">${icon(ic)}</div><div class="grow"><div class="title">${t}</div><div class="sub">${s}</div></div>${icon("chevronRight")}</div>`).join("")}
+              ${assetRows()}
             </div>
           </div>
         </div>
@@ -1206,7 +1366,9 @@ function screenMarkup() {
   switch (state.screen) {
     case "review": return isV2Bottom() ? reviewPageV2b() : reviewPage();
     case "sign": return isV2Bottom() ? signPageV2b() : signPage();
-    case "fund": return isV2Bottom() ? fundPageV2b() : fundPage();
+    case "fund":
+      if (state.fundCategory) return fundDetailPage(state.fundCategory);
+      return isV2Bottom() ? fundPageV2b() : fundPage();
     case "done": return dashboard(true);
     default: return dashboard(false);
   }
@@ -1218,6 +1380,8 @@ function render() {
   device.setAttribute("data-version", state.version);
 
   const isStep = ["review", "sign", "fund"].includes(state.screen);
+  /* The fund asset detail page is reference content with no step CTA overlay. */
+  const onFundDetail = state.screen === "fund" && state.fundCategory;
   /* v2 step pages drop the left navigation; it only shows on dashboard pages. */
   const hideNav = isV2() && isStep;
   const shell = state.view === "mobile" ? topbar() : (hideNav ? "" : sidebar());
@@ -1227,7 +1391,7 @@ function render() {
       ${shell}
       <div class="main">
         <div class="main-scroll">${screenMarkup()}</div>
-        ${isStep ? overlayCta(state.screen) : ""}
+        ${isStep && !onFundDetail ? overlayCta(state.screen) : ""}
       </div>
     </div>`;
 
@@ -1248,6 +1412,23 @@ function flash(msg) {
 /* ---------- Events ---------- */
 function go(screen) {
   state.screen = screen;
+  state.fundCategory = null; /* entering any step/page starts at its top level */
+  render();
+  const s = document.querySelector(".main-scroll");
+  if (s) s.scrollTop = 0;
+}
+
+/* Open an asset's funding-options detail page within the fund step */
+function openFundCategory(slug) {
+  state.fundCategory = slug;
+  render();
+  const s = document.querySelector(".main-scroll");
+  if (s) s.scrollTop = 0;
+}
+
+/* Return from a detail page to the fund asset list (stay on the fund step) */
+function fundBack() {
+  state.fundCategory = null;
   render();
   const s = document.querySelector(".main-scroll");
   if (s) s.scrollTop = 0;
@@ -1291,6 +1472,11 @@ function wireScreen() {
       if (e.target.closest("[data-b2undo]")) return undoB2(row);
       if (e.target.closest("[data-b2kebab]")) return toggleV2Menu(row);
     }));
+  /* Trust-funding asset rows open their category detail page; back returns to the list */
+  document.querySelectorAll("[data-fundcat]").forEach((el) =>
+    el.addEventListener("click", () => openFundCategory(el.getAttribute("data-fundcat"))));
+  document.querySelectorAll("[data-fundback]").forEach((el) =>
+    el.addEventListener("click", fundBack));
   document.querySelectorAll("[data-reset]").forEach((el) =>
     el.addEventListener("click", reset));
   /* Dismiss the attorney upsell banner (not persisted; reappears on re-render) */
