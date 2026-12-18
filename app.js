@@ -109,10 +109,13 @@ const CTA = {
 /* version: "v1" = the original four concepts; "v2" = the next batch built on v1.
    Only the floating concept has a v2 design so far; other concepts fall back to v1. */
 const state = {
-  concept: "floating", view: "desktop", screen: "dashboard", version: "v2",
-  done: { review: false, sign: false, fund: false }, /* v2 per-step completion */
-  completedAt: {}, /* v2 completion dates, M/D/YY */
+  concept: "floating", view: "desktop", screen: "dashboard", version: "v3",
+  done: { review: false, sign: false, fund: false }, /* per-step completion (checkbox) */
+  completedAt: {}, /* completion dates, M/D/YY */
   fundCategory: null, /* when set on the fund step, show that asset's detail page */
+  /* v3 — numbered collapsible sections. open overrides default (default open = step not confirmed);
+     acts tracks the action-section micro-states that turn a section green on their own. */
+  v3: { open: {}, signDownloaded: false, signShipped: false, guideDownloaded: false },
 };
 
 /* ---------- v2 floating card (Figma node 38544:40353) ----------
@@ -141,6 +144,9 @@ const V2_CONCEPTS = ["floating", "bottom", "footer"];
 /* Concepts not yet available in v2 — hidden from the controls */
 const V2_HIDDEN_CONCEPTS = ["topcard"];
 function isV2() { return state.version === "v2" && V2_CONCEPTS.includes(state.concept); }
+function isV3() { return state.version === "v3"; }
+/* v2 and v3 share the step chrome: badge header, hidden left nav, dashboard hero/milestone. */
+function stepChrome() { return isV2() || isV3(); }
 function isV2Floating() { return isV2() && state.concept === "floating"; }
 function isV2Bottom() { return isV2() && state.concept === "bottom"; }
 function isV2Footer() { return isV2() && state.concept === "footer"; }
@@ -196,6 +202,24 @@ function topbar() {
 
 /* ---------- Page header (step pages) ---------- */
 function stepHeader(stepKey, title, subtitle) {
+  if (isV3()) {
+    /* v3 header: title + eggplant status badge + subtitle; review adds the attorney link.
+       Navigation lives in the fixed footer, so there is no top back-link row. (Figma 38624:58514) */
+    const complete = state.done[stepKey];
+    const badge = `<span class="status-badge ${complete ? "is-complete" : "is-eggplant"}">${complete ? "Completed" : "In progress"}</span>`;
+    const sub = subtitle ? `<p class="page-subtitle body-md">${subtitle}</p>` : "";
+    const attorney = stepKey === "review"
+      ? `<button class="attorney-link" type="button">Want to review your documents with a licensed attorney?</button>`
+      : "";
+    return `
+    <div class="page-title-row">
+      <div class="grow">
+        <h1 class="t-title-pg">${title}${badge}</h1>
+        ${sub}
+        ${attorney}
+      </div>
+    </div>`;
+  }
   if (isV2()) {
     const complete = state.done[stepKey];
     const badge = `<span class="status-badge${complete ? " is-complete" : ""}">${complete ? "Completed" : "In progress"}</span>`;
@@ -231,7 +255,7 @@ function stepHeader(stepKey, title, subtitle) {
 
 /* ---------- Dashboard ---------- */
 function dashboard(done = false) {
-  const v2 = isV2();
+  const v2 = stepChrome();
   const next = v2 ? nextV2Step() : null;
   if (v2) done = next === null;
 
@@ -667,10 +691,10 @@ function fundBundleUpsell() {
 
 function fundDetailPage(slug) {
   const cat = FUND_CATEGORIES.find((c) => c.slug === slug) || FUND_CATEGORIES[0];
-  const header = isV2()
+  const header = stepChrome()
     ? `<div class="step-top">
         <button class="back-link" data-fundback>${icon("back")}<span>Back to trust funding</span></button>
-        <div class="search-pill">${icon("sparkle")}<span>How can I help today?</span></div>
+        ${isV2() ? `<div class="search-pill">${icon("sparkle")}<span>How can I help today?</span></div>` : ""}
       </div>`
     : `<button class="back-link" data-fundback>${icon("back")}<span>Back to trust funding</span></button>`;
   return `
@@ -1369,14 +1393,286 @@ function toggleV2Menu(card) {
   }
 }
 
+/* =====================================================================
+   v3 — "bottom of page, numbered & collapsible sections" (Figma 38624:58512)
+   Each step is a stepper of numbered sections that collapse/expand, plus a
+   final confirmation checkbox. The checkbox marks the step complete: it greens
+   and collapses every section, flips the header badge to "Completed", and
+   enables the fixed-footer CTA. Action sections (get documents, download guide)
+   also turn green on their own action. No variant selector in v3.
+   ===================================================================== */
+
+/* Per-step page copy (header title + subtitle). Pulled from the step frames. */
+const V3_PAGE = {
+  review: { title: "Review your documents",
+            subtitle: "Take a few minutes to confirm your documents list the right people in the right roles, and represent your wishes as you described them." },
+  sign:   { title: "Sign & notarize",
+            subtitle: "We\u2019ll walk you through each step to sign and notarize the documents that need it." },
+  fund:   { title: "Transfer assets into your trust", subtitle: "" },
+};
+
+/* The confirmation checkbox per step: question (unchecked) -> statement (checked). */
+const V3_CONFIRM = {
+  review: { q: "All done reviewing?", done: "Documents reviewed",
+            desc: "Once you\u2019re happy with your documents, mark them as reviewed to move on to the next step." },
+  sign:   { q: "Are your documents signed & notarized?", done: "Documents signed & notarized",
+            desc: "Next up, we\u2019ll take a closer look at your assets and what needs to be moved into your trust" },
+  fund:   { q: "Done with moving assets into your trust?", done: "Assets moved into your trust",
+            desc: "Once you\u2019ve reviewed your options and you\u2019re happy with your designations and asset ownership, your estate plan will be complete." },
+};
+
+/* Fixed-footer CTA label + the step it advances to. */
+const V3_FOOTER = {
+  review: { cta: "Continue to sign & notarize", next: "sign" },
+  sign:   { cta: "Continue to trust funding", next: "fund" },
+  fund:   { cta: "Return home", next: "dashboard" },
+};
+
+/* The numbered sections per step. Order matches the Figma stepper. */
+const V3_SECTIONS = {
+  review: ["check"],
+  sign: ["getdocs", "signnotarize"],
+  fund: ["guide", "guidance"],
+};
+
+/* Asset-types table for fund section 2 (Figma 38653:64822). Icons are the real
+   Carbon library glyphs; each row opens the matching category detail page. */
+const V3_ASSETS = [
+  { slug: "real-estate", icon: "asset-home.svg", title: "Real estate",
+    desc: "Homes, land, and other titled property where county records show who owns the asset. Funding usually means recording a new deed so your trustees hold title\u2014not changing who lives there day to day under a revocable trust." },
+  { slug: "vehicles", icon: "asset-car.svg", title: "Vehicles",
+    desc: "Cars, trucks, boats, RVs, and other DMV-titled assets\u2014not Bill of Transfer personal property. Funding goes through the state motor vehicle agency (title state), not the county recorder." },
+  { slug: "bank-accounts", icon: "asset-finance.svg", title: "Bank accounts",
+    desc: "Checking, savings, and taxable investment accounts that are not retirement plans. These institutions let you fund a trust with beneficiary forms and/or changing who owns the account." },
+  { slug: "retirement", icon: "asset-piggy-bank.svg", title: "Retirement & tax advantaged accounts",
+    desc: "401(k), IRA, 403(b), HSA, 529, and similar tax-advantaged plans. Fund with beneficiary designations on the plan\u2019s forms\u2014not by retitling the plan into the trust\u2019s name (often discouraged for tax reasons)." },
+  { slug: "life-insurance", icon: "asset-umbrella.svg", title: "Life insurance",
+    desc: "Term and permanent policies where death benefit proceeds matter for your plan. Usually funded by beneficiary designation, not transferring policy ownership to the trust." },
+  { slug: "business-interests", icon: "asset-building.svg", title: "Business interests",
+    desc: "Ownership in an LLC, partnership, or corporation\u2014membership shares, stock, or similar interests on the company\u2019s books. Sole proprietorships have no entity share to assign; fund business equipment and assets via personal property (Bill of Transfer)." },
+  { slug: "personal-property", icon: "asset-model.svg", title: "Personal property",
+    desc: "Furniture, jewelry, collectibles, household goods, and other items without deeds or titles. Funding is documenting intent that they are trust property, not retitling." },
+];
+
+/* Is a given section green? True once the step is confirmed, or (for action
+   sections) once its own action has been taken. */
+function v3SectionDone(stepKey, sectionId) {
+  if (state.done[stepKey]) return true;
+  if (sectionId === "getdocs") return state.v3.signDownloaded || state.v3.signShipped;
+  if (sectionId === "guide") return state.v3.guideDownloaded;
+  return false;
+}
+
+/* Default expanded = step not yet confirmed. A manual toggle overrides it. */
+function v3SectionOpen(stepKey, sectionId) {
+  const key = `${stepKey}:${sectionId}`;
+  if (key in state.v3.open) return state.v3.open[key];
+  return !state.done[stepKey];
+}
+
+/* ---- Section detail bodies (shown only when the section is expanded) ---- */
+function v3Detail(stepKey, sectionId) {
+  if (sectionId === "check") {
+    return `
+      <div class="v3-subhead"><h4 class="t-title-sm">Your documents</h4><button class="btn-flat">Back to edit</button></div>
+      <div class="v3-table">
+        ${DOCS.map(([t, s], i) => `
+          <div class="v3-table-row">
+            <div class="v3-table-icon">${IMG("asset-document.svg")}</div>
+            <div class="grow"><div class="title">${t}</div><div class="sub">${s}</div></div>
+            ${i === 0 ? `<button class="btn-flat v3-row-action">Review</button>` : ""}
+            <span class="v3-row-chev">${icon("chevronRight")}</span>
+          </div>`).join("")}
+      </div>`;
+  }
+  if (sectionId === "getdocs") {
+    const dl = state.v3.signDownloaded;
+    const sh = state.v3.signShipped;
+    const shipBtn = sh
+      ? `<button class="v3-sec-btn is-disabled" type="button" disabled>Shipment in progress</button>`
+      : `<button class="v3-sec-btn" type="button" data-v3ship>Ship my documents to me</button>`;
+    const dlBtn = dl
+      ? `<button class="v3-sec-btn is-done" type="button" disabled>Downloaded ${IMG("check-list.svg")}</button>`
+      : `<button class="v3-sec-btn" type="button" data-v3download>Download now</button>`;
+    return `
+      <div class="v3-getdocs">
+        <div class="v3-btn-row">${shipBtn}${dlBtn}</div>
+        <img class="v3-product" src="assets/brands/tw-product.png" alt="Your printed estate plan documents" />
+      </div>`;
+  }
+  if (sectionId === "signnotarize") {
+    return `
+      <div class="v3-chips">
+        <span class="v3-chip">${IMG("help-why.svg")}<span>Why do I need a notary?</span></span>
+        <span class="v3-chip">${IMG("help-id.svg")}<span>What identification do I need to get my documents notarized?</span></span>
+      </div>
+      <div class="v3-notary-grid">
+        <div class="v3-notary-card">
+          <div class="v3-notary-copy">
+            <h4 class="v3-notary-title">Find your own local notary</h4>
+            <p class="body-md">Notarize your documents with a local notary. Costs vary depending on state. <span class="v3-learn">Learn more</span></p>
+            <p class="body-sm v3-notary-fine">Many banks and credit unions offer notary services, but some won\u2019t notarize estate planning documents, so call ahead before you go.</p>
+          </div>
+          <div class="v3-notary-actions">
+            <button class="v3-sec-btn v3-sec-btn--sm" type="button">Find a UPS store ${IMG("launch.svg")}</button>
+            <button class="v3-sec-btn v3-sec-btn--sm" type="button">Google search ${IMG("launch.svg")}</button>
+          </div>
+        </div>
+        <div class="v3-notary-card v3-notary-card--mobile">
+          <div class="v3-notary-copy">
+            <div class="v3-notary-head"><h4 class="v3-notary-title2">Mobile notary</h4>${BRAND("mobile-notary-logo.png", "v3-mobile-logo")}</div>
+            <p class="body-md">Schedule a notary & two witnesses to come to you, just $299.</p>
+            <div class="v3-check-list">
+              <div class="v3-check-item">${IMG("check-list.svg")}<span>Notary and witnesses provided \u2014 they come to you</span></div>
+              <div class="v3-check-item">${IMG("check-list.svg")}<span>Schedule a time that works for you</span></div>
+            </div>
+          </div>
+          <p class="body-sm semibold">* Covers all documents.</p>
+          <button class="v3-sec-btn" type="button" style="align-self:flex-start">Schedule a notary</button>
+        </div>
+      </div>`;
+  }
+  if (sectionId === "guide") {
+    const dl = state.v3.guideDownloaded;
+    const btn = dl
+      ? `<button class="v3-sec-btn is-done" type="button" disabled>Downloaded ${IMG("check-list.svg")}</button>`
+      : `<button class="v3-sec-btn" type="button" data-v3guide>${IMG("download.svg", "v3-btn-ico")}Download now</button>`;
+    return `<div class="v3-btn-row">${btn}</div>`;
+  }
+  if (sectionId === "guidance") {
+    return `
+      <div class="v3-subhead"><h4 class="t-title-sm">Asset types</h4></div>
+      <div class="v3-table">
+        ${V3_ASSETS.map((a, i) => `
+          <button class="v3-table-row v3-table-row--link" type="button" data-fundcat="${a.slug}">
+            <div class="v3-table-icon">${IMG(a.icon)}</div>
+            <div class="grow"><div class="title">${a.title}</div><div class="sub">${a.desc}</div></div>
+            ${i === 0 ? `<span class="btn-flat v3-row-action">Learn more</span>` : ""}
+            <span class="v3-row-chev">${icon("chevronRight")}</span>
+          </button>`).join("")}
+      </div>`;
+  }
+  return "";
+}
+
+/* Section titles (the New Spirit 24px headers). */
+const V3_SECTION_TITLE = {
+  check: "Check your documents for accuracy",
+  getdocs: "Get your documents",
+  signnotarize: "Sign & notarize",
+  guide: "Download the trust funding guide",
+  guidance: "Review the guidance for each of your assets",
+};
+
+/* Section intro paragraphs (always shown, even collapsed). */
+const V3_SECTION_INTRO = {
+  check: "Make sure everyone\u2019s names are spelled correctly, birthdates are accurate, and addresses are all correct. This is a final look before we ship your documents and you get them notarized.",
+  getdocs: "You have two options for obtaining a physical copy of your documents, we can ship them to you or you can download them and print them yourself.",
+  signnotarize: "Once you have a physical copy of your documents, you\u2019ll need to sign and notarize according to the instructions included in each document.",
+  guide: "Funding aligns each asset with your trust\u2019s distribution rules, including backups your bank cannot set alone. Until you transfer or update beneficiaries, that asset is not governed by the trust.",
+  guidance: "Once you\u2019ve reviewed your options and you\u2019re happy with your designations and asset ownership, your estate plan will be complete.",
+};
+
+function v3Section(stepKey, n, sectionId) {
+  const done = v3SectionDone(stepKey, sectionId);
+  const open = v3SectionOpen(stepKey, sectionId);
+  const marker = done
+    ? `<div class="v3-marker is-done">${IMG("check-white.svg")}</div>`
+    : `<div class="v3-marker">${n}</div>`;
+  const chev = IMG(open ? "chevron-up.svg" : "chevron-down.svg");
+  return `
+    <div class="v3-sec${done ? " is-done" : ""}${open ? " is-open" : ""}">
+      <div class="v3-sec-head" data-v3toggle="${stepKey}:${sectionId}">
+        ${marker}
+        <h3 class="v3-sec-title t-title-md">${V3_SECTION_TITLE[sectionId]}</h3>
+        <div class="v3-expand">${chev}</div>
+      </div>
+      <div class="v3-sec-body">
+        <p class="v3-sec-intro body-md">${V3_SECTION_INTRO[sectionId]}</p>
+        ${open ? v3Detail(stepKey, sectionId) : ""}
+      </div>
+    </div>`;
+}
+
+function v3ConfirmRow(stepKey) {
+  const c = V3_CONFIRM[stepKey];
+  const checked = !!state.done[stepKey];
+  return `
+    <div class="v3-confirm${checked ? " is-checked" : ""}">
+      <div class="v3-confirm-head" data-v3confirm="${stepKey}" role="checkbox" aria-checked="${checked}" tabindex="0">
+        <span class="v3-checkbox">${checked ? IMG("checkbox-check.svg") : ""}</span>
+        <h3 class="t-title-md">${checked ? c.done : c.q}</h3>
+      </div>
+      <div class="v3-confirm-body"><p class="body-md">${c.desc}</p></div>
+    </div>`;
+}
+
+function stepPageV3(stepKey) {
+  const p = V3_PAGE[stepKey];
+  const sections = V3_SECTIONS[stepKey].map((id, i) => v3Section(stepKey, i + 1, id)).join("");
+  return `
+  <div class="main-inner">
+    ${stepHeader(stepKey, p.title, p.subtitle)}
+    <div class="section v3-stepper">
+      ${sections}
+      ${v3ConfirmRow(stepKey)}
+    </div>
+  </div>`;
+}
+
+function footerV3(stepKey) {
+  const f = V3_FOOTER[stepKey];
+  const enabled = !!state.done[stepKey];
+  /* On the final step, once complete the back link is dropped — "Return home" is the way back. */
+  const showBack = !(stepKey === "fund" && enabled);
+  const back = showBack
+    ? `<button class="v3-foot-back" type="button" data-go="dashboard">${icon("back")}<span>Back to dashboard</span></button>`
+    : `<span></span>`;
+  const cta = enabled
+    ? `<button class="v3-foot-cta" type="button" data-v3next="${stepKey}">${f.cta}</button>`
+    : `<button class="v3-foot-cta is-disabled" type="button" disabled>${f.cta}</button>`;
+  return `<div class="v3-footer"><div class="v3-footer-inner">${back}${cta}</div></div>`;
+}
+
+/* ---- v3 interactions (full re-render, preserving scroll position) ---- */
+function v3Rerender() {
+  const sc = document.querySelector(".main-scroll");
+  const top = sc ? sc.scrollTop : 0;
+  render();
+  const sc2 = document.querySelector(".main-scroll");
+  if (sc2) sc2.scrollTop = top;
+}
+
+function toggleV3Section(key) {
+  const [stepKey, sectionId] = key.split(":");
+  state.v3.open[key] = !v3SectionOpen(stepKey, sectionId);
+  v3Rerender();
+}
+
+function toggleV3Confirm(stepKey) {
+  const now = !state.done[stepKey];
+  state.done[stepKey] = now;
+  if (now) state.completedAt[stepKey] = fmtDate();
+  else delete state.completedAt[stepKey];
+  /* Clear manual open overrides so sections follow the default: collapsed when
+     complete, expanded when reopened. */
+  V3_SECTIONS[stepKey].forEach((id) => { delete state.v3.open[`${stepKey}:${id}`]; });
+  v3Rerender();
+}
+
+function v3Next(stepKey) {
+  if (!state.done[stepKey]) return;
+  go(V3_FOOTER[stepKey].next);
+}
+
 /* ---------- Render ---------- */
 function screenMarkup() {
   switch (state.screen) {
-    case "review": return isV2Bottom() ? reviewPageV2b() : reviewPage();
-    case "sign": return isV2Bottom() ? signPageV2b() : signPage();
+    case "review": return isV3() ? stepPageV3("review") : (isV2Bottom() ? reviewPageV2b() : reviewPage());
+    case "sign": return isV3() ? stepPageV3("sign") : (isV2Bottom() ? signPageV2b() : signPage());
     case "fund":
       if (state.fundCategory) return fundDetailPage(state.fundCategory);
-      return isV2Bottom() ? fundPageV2b() : fundPage();
+      return isV3() ? stepPageV3("fund") : (isV2Bottom() ? fundPageV2b() : fundPage());
     case "done": return dashboard(true);
     default: return dashboard(false);
   }
@@ -1390,16 +1686,19 @@ function render() {
   const isStep = ["review", "sign", "fund"].includes(state.screen);
   /* The fund asset detail page is reference content with no step CTA overlay. */
   const onFundDetail = state.screen === "fund" && state.fundCategory;
-  /* v2 step pages drop the left navigation; it only shows on dashboard pages. */
-  const hideNav = isV2() && isStep;
+  /* v2/v3 step pages drop the left navigation; it only shows on dashboard pages. */
+  const hideNav = stepChrome() && isStep;
   const shell = state.view === "mobile" ? topbar() : (hideNav ? "" : sidebar());
+
+  let footer = "";
+  if (isStep && !onFundDetail) footer = isV3() ? footerV3(state.screen) : overlayCta(state.screen);
 
   device.innerHTML = `
     <div class="app${hideNav ? " no-nav" : ""}">
       ${shell}
       <div class="main">
         <div class="main-scroll">${screenMarkup()}</div>
-        ${isStep && !onFundDetail ? overlayCta(state.screen) : ""}
+        ${footer}
       </div>
     </div>`;
 
@@ -1480,6 +1779,23 @@ function wireScreen() {
       if (e.target.closest("[data-b2undo]")) return undoB2(row);
       if (e.target.closest("[data-b2kebab]")) return toggleV2Menu(row);
     }));
+  /* v3 numbered collapsible sections, confirmation checkbox, actions and footer CTA */
+  document.querySelectorAll("[data-v3toggle]").forEach((el) =>
+    el.addEventListener("click", () => toggleV3Section(el.getAttribute("data-v3toggle"))));
+  document.querySelectorAll("[data-v3confirm]").forEach((el) => {
+    el.addEventListener("click", () => toggleV3Confirm(el.getAttribute("data-v3confirm")));
+    el.addEventListener("keydown", (e) => {
+      if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleV3Confirm(el.getAttribute("data-v3confirm")); }
+    });
+  });
+  document.querySelectorAll("[data-v3ship]").forEach((el) =>
+    el.addEventListener("click", () => { state.v3.signShipped = true; v3Rerender(); }));
+  document.querySelectorAll("[data-v3download]").forEach((el) =>
+    el.addEventListener("click", () => { state.v3.signDownloaded = true; v3Rerender(); }));
+  document.querySelectorAll("[data-v3guide]").forEach((el) =>
+    el.addEventListener("click", () => { state.v3.guideDownloaded = true; v3Rerender(); }));
+  document.querySelectorAll("[data-v3next]").forEach((el) =>
+    el.addEventListener("click", () => v3Next(el.getAttribute("data-v3next"))));
   /* Trust-funding asset rows open their category detail page; back returns to the list */
   document.querySelectorAll("[data-fundcat]").forEach((el) =>
     el.addEventListener("click", () => openFundCategory(el.getAttribute("data-fundcat"))));
@@ -1517,6 +1833,7 @@ function dismissPromo(card) {
 function reset() {
   state.done = { review: false, sign: false, fund: false };
   state.completedAt = {};
+  state.v3 = { open: {}, signDownloaded: false, signShipped: false, guideDownloaded: false };
   go("dashboard");
 }
 
@@ -1524,6 +1841,9 @@ function reset() {
 function syncBanner() {
   const versionSel = document.getElementById("version-select");
   if (versionSel) versionSel.value = state.version;
+  /* v3 is a single design — hide the whole concept selector. */
+  const conceptGroup = document.getElementById("concept-group");
+  if (conceptGroup) conceptGroup.hidden = isV3();
   /* Top card and Fixed footer are hidden in v2 for now (footer v2 design is in progress) */
   document.querySelectorAll("[data-concept]").forEach((b) => {
     const concept = b.getAttribute("data-concept");
