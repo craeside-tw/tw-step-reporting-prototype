@@ -1463,11 +1463,29 @@ function v3SectionDone(stepKey, sectionId) {
   return false;
 }
 
-/* Default expanded = step not yet confirmed. A manual toggle overrides it. */
+/* Default (no manual state yet): expand only the first not-yet-done section;
+   collapse the rest. A manual toggle, or entering the step, writes an explicit
+   override. */
 function v3SectionOpen(stepKey, sectionId) {
   const key = `${stepKey}:${sectionId}`;
   if (key in state.v3.open) return state.v3.open[key];
-  return !state.done[stepKey];
+  return sectionId === v3FirstIncomplete(stepKey);
+}
+
+/* The first section of a step that isn't green yet (undefined once all done). */
+function v3FirstIncomplete(stepKey) {
+  return (V3_SECTIONS[stepKey] || []).find((id) => !v3SectionDone(stepKey, id));
+}
+
+/* On entering a step, expand only the first not-yet-done section and collapse
+   the rest. The user can still open more afterward; those choices stick until
+   they leave and come back to the step. Once the step is complete this
+   collapses everything. */
+function v3InitStepOpen(stepKey) {
+  const first = v3FirstIncomplete(stepKey);
+  (V3_SECTIONS[stepKey] || []).forEach((id) => {
+    state.v3.open[`${stepKey}:${id}`] = id === first;
+  });
 }
 
 /* ---- Section detail bodies (shown only when the section is expanded) ---- */
@@ -1652,11 +1670,15 @@ function toggleV3Section(key) {
 function toggleV3Confirm(stepKey) {
   const now = !state.done[stepKey];
   state.done[stepKey] = now;
-  if (now) state.completedAt[stepKey] = fmtDate();
-  else delete state.completedAt[stepKey];
-  /* Clear manual open overrides so sections follow the default: collapsed when
-     complete, expanded when reopened. */
-  V3_SECTIONS[stepKey].forEach((id) => { delete state.v3.open[`${stepKey}:${id}`]; });
+  if (now) {
+    state.completedAt[stepKey] = fmtDate();
+    /* Completed state: collapse every numbered section. */
+    V3_SECTIONS[stepKey].forEach((id) => { state.v3.open[`${stepKey}:${id}`] = false; });
+  } else {
+    delete state.completedAt[stepKey];
+    /* Reopened: back to only the first incomplete section expanded. */
+    v3InitStepOpen(stepKey);
+  }
   v3Rerender();
 }
 
@@ -1720,6 +1742,8 @@ function flash(msg) {
 function go(screen) {
   state.screen = screen;
   state.fundCategory = null; /* entering any step/page starts at its top level */
+  /* Arriving at a v3 step: expand only the first incomplete section. */
+  if (isV3() && V3_SECTIONS[screen]) v3InitStepOpen(screen);
   render();
   const s = document.querySelector(".main-scroll");
   if (s) s.scrollTop = 0;
