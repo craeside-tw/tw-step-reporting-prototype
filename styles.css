@@ -88,7 +88,8 @@ html, body {
 body {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100vh; /* fallback */
+  height: 100dvh; /* track the visible viewport so a toolbar/infobar doesn't clip the footer */
   overflow: hidden; /* page itself never scrolls; only the app content does */
 }
 
@@ -901,7 +902,10 @@ p { margin: 0; }
 .v3-table-row .grow { flex: 1; min-width: 0; }
 .v3-table-row .title { font-weight: 600; font-size: 16px; color: #000; }
 .v3-table-row .sub { font-size: 14px; color: #000; }
-.v3-row-action { flex-shrink: 0; }
+/* Inline row action: space is always reserved, visible only on row hover/focus so the rest of the row never shifts */
+.v3-row-action { flex-shrink: 0; visibility: hidden; }
+.v3-table-row:hover .v3-row-action,
+.v3-table-row:focus-visible .v3-row-action { visibility: visible; }
 .v3-row-chev { display: inline-flex; flex-shrink: 0; }
 .v3-row-chev svg { width: 16px; height: 16px; color: var(--gray-40); }
 

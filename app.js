@@ -1476,11 +1476,11 @@ function v3Detail(stepKey, sectionId) {
     return `
       <div class="v3-subhead"><h4 class="t-title-sm">Your documents</h4><button class="btn-flat">Back to edit</button></div>
       <div class="v3-table">
-        ${DOCS.map(([t, s], i) => `
+        ${DOCS.map(([t, s]) => `
           <div class="v3-table-row">
             <div class="v3-table-icon">${IMG("asset-document.svg")}</div>
             <div class="grow"><div class="title">${t}</div><div class="sub">${s}</div></div>
-            ${i === 0 ? `<button class="btn-flat v3-row-action">Review</button>` : ""}
+            <button class="btn-flat v3-row-action">Review</button>
             <span class="v3-row-chev">${icon("chevronRight")}</span>
           </div>`).join("")}
       </div>`;
@@ -1543,11 +1543,11 @@ function v3Detail(stepKey, sectionId) {
     return `
       <div class="v3-subhead"><h4 class="t-title-sm">Asset types</h4></div>
       <div class="v3-table">
-        ${V3_ASSETS.map((a, i) => `
+        ${V3_ASSETS.map((a) => `
           <button class="v3-table-row v3-table-row--link" type="button" data-fundcat="${a.slug}">
             <div class="v3-table-icon">${IMG(a.icon)}</div>
             <div class="grow"><div class="title">${a.title}</div><div class="sub">${a.desc}</div></div>
-            ${i === 0 ? `<span class="btn-flat v3-row-action">Learn more</span>` : ""}
+            <span class="btn-flat v3-row-action">Learn more</span>
             <span class="v3-row-chev">${icon("chevronRight")}</span>
           </button>`).join("")}
       </div>`;
