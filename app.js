@@ -209,9 +209,13 @@ function stepHeader(stepKey, title, subtitle) {
     const badge = `<span class="status-badge ${complete ? "is-complete" : "is-eggplant"}">${complete ? "Completed" : "In progress"}</span>`;
     const sub = subtitle ? `<p class="page-subtitle body-md">${subtitle}</p>` : "";
     const attorney = stepKey === "review"
-      ? `<button class="attorney-link" type="button">Want to review your documents with a licensed attorney?</button>`
+      ? `<button class="attorney-link" type="button">Want to review with a licensed attorney?</button>`
       : "";
     return `
+    <div class="v3-topchrome">
+      <div class="search-pill">${icon("sparkle")}<span>How can I help today?</span></div>
+      <button class="v3-saveexit" type="button" data-go="dashboard"><span>Save &amp; exit</span>${icon("close")}</button>
+    </div>
     <div class="page-title-row">
       <div class="grow">
         <h1 class="t-title-pg">${title}${badge}</h1>
@@ -1417,7 +1421,7 @@ const V3_CONFIRM = {
             desc: "Once you\u2019re happy with your documents, mark them as reviewed to move on to the next step." },
   sign:   { q: "Are your documents signed & notarized?", done: "Documents signed & notarized",
             desc: "Next up, we\u2019ll take a closer look at your assets and what needs to be moved into your trust" },
-  fund:   { q: "Done with moving assets into your trust?", done: "Assets moved into your trust",
+  fund:   { q: "Done moving assets into your trust?", done: "Assets moved and retitled",
             desc: "Once you\u2019ve reviewed your options and you\u2019re happy with your designations and asset ownership, your estate plan will be complete." },
 };
 
@@ -1553,9 +1557,16 @@ function v3Detail(stepKey, sectionId) {
   if (sectionId === "guide") {
     const dl = state.v3.guideDownloaded;
     const btn = dl
-      ? `<button class="v3-sec-btn is-done" type="button" disabled>Downloaded ${IMG("check-list.svg")}</button>`
-      : `<button class="v3-sec-btn" type="button" data-v3guide>${IMG("download.svg", "v3-btn-ico")}Download now</button>`;
-    return `<div class="v3-btn-row">${btn}</div>`;
+      ? `<button class="v3-guide-btn is-done" type="button" disabled>Downloaded ${IMG("check-list.svg")}</button>`
+      : `<button class="v3-guide-btn" type="button" data-v3guide>Download ${IMG("download.svg")}</button>`;
+    return `
+      <div class="v3-guide-card">
+        <div class="v3-guide-copy">
+          <p class="body-sm">Download the trust funding guide for easy offline access.</p>
+          ${btn}
+        </div>
+        <img class="v3-guide-thumb" src="assets/brands/guide-thumb.png" alt="Trust funding guide" />
+      </div>`;
   }
   if (sectionId === "guidance") {
     return `
